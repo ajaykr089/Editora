@@ -36,13 +36,15 @@ const native = {
   useWindowDimensions: () => ({ width: 400, height: 800, fontScale: 1 }),
   AppState: { addEventListener: () => ({ remove() {} }) },
   useColorScheme: () => 'light', I18nManager: { isRTL: false }, Platform: { OS: 'ios' },
+  Linking: { openSettings: async () => void log.said.push('settings') }, StyleSheet: { absoluteFill: {} },
   AccessibilityInfo: { announceForAccessibility: (text) => log.said.push(text) },
   Keyboard: { isVisible: () => !!log.typing, dismiss: () => log.focus.push(null), addListener: (name, run) => { const mine = { name, run }; heard.add(mine); return { remove: () => heard.delete(mine) }; } },
 };
 const load = Module._load;
 Module._load = function (request, ...rest) { return request === 'react-native' ? native : load.call(this, request, ...rest); };
-const { Form, DraftForm } = require('..');
-const { createDrafts, createMemoryStorage } = require('../../react-native-drafts/dist/cjs/index.js');
+const { answersOf, checkAnswers, DraftForm, Form, FormAnswers, formSender, noAccess, SendingList, sendLater } = require('..');
+const { expoDevice, expoFiles } = require('../dist/cjs/expo.js');
+const { createDrafts, createMemoryStorage, createOutbox, permanent } = require('../../react-native-drafts/dist/cjs/index.js');
 
 let root, errors;
 const report = console.error;
@@ -530,4 +532,450 @@ test('a draft of an older form: says so, and leaves out what no longer fits', as
   await wait(20);
   assert.equal(await drafts.read('car-1'), null);
   assert.equal(props('input-plate').defaultValue, '');
+});
+
+const jpg = (name) => ({ uri: `file:///cache/${name}.jpg`, name: `${name}.jpg`, type: 'image/jpeg', size: 10 });
+const visit = one(
+  { name: 'photos', type: 'photo', label: 'Photos', max: 3, required: true },
+  { name: 'papers', type: 'file', label: 'Papers', types: ['application/pdf'], maxSize: 1 },
+  { name: 'signature', type: 'signature', label: 'Driver', required: true },
+  { name: 'where', type: 'location', label: 'Where' },
+  { name: 'code', type: 'text', label: 'Code', scan: ['qr'] },
+);
+const drawing = { width: 100, height: 50, strokes: [{ points: [1, 2, 3, 0, 40, 20, 2, 9] }] };
+const Signatures = { SignatureField: native.View, Signature: native.View };
+
+test('photos: taken, chosen, looked at, removed, no more than allowed', async () => {
+  const ref = React.createRef(); const asked = [];
+  const device = { takePhoto: async () => [jpg('a')], choosePhotos: async ({ limit }) => { asked.push(limit); return [jpg('b'), jpg('c'), jpg('d')]; } };
+  await show({ form: visit, ref, device });
+  await press('photos-take');
+  await press('photos-choose');
+  assert.deepEqual(asked, [2]);
+  assert.deepEqual(ref.current.engine.answers().photos.map(({ name }) => name), ['a.jpg', 'b.jpg', 'c.jpg']);
+  assert.equal(find('photos-take'), null);
+  assert.equal(props('photos-photo-1').accessibilityLabel, 'Photo 2 of 3');
+  await press('photos-photo-1');
+  assert.equal(document.querySelector('sheet picture').props.source.uri, 'file:///cache/b.jpg');
+  await press('photo-close');
+  await press('photos-remove-1');
+  assert.deepEqual(ref.current.engine.answers().photos.map(({ name }) => name), ['a.jpg', 'c.jpg']);
+  await press('photos-remove-0');
+  await press('photos-remove-0');
+  assert.equal(find('error-photos').textContent, 'Please fill this in.');
+  // Nobody can see that a picture of an iPhone is one Android cannot show, unless it is said.
+  await press('photos-take');
+  await act(async () => document.querySelector('[data-id="photos-photo-0"] picture').props.onError());
+  assert.match(find('photos-photo-0').textContent, /No preview/);
+});
+
+test('only the camera, only the gallery, and nothing at all', async () => {
+  const device = { takePhoto: async () => null, choosePhotos: async () => null };
+  await show({ form: one({ name: 'a', type: 'photo', from: 'camera' }, { name: 'b', type: 'photo', from: 'gallery' }, { name: 'c', type: 'file' }, { name: 'd', type: 'signature' }, { name: 'e', type: 'location' }), device });
+  assert.ok(find('a-take') && !find('a-choose') && !find('b-take') && find('b-choose'));
+  await press('a-take');
+  assert.equal(find('error-a'), null);
+  for (const id of ['c', 'd', 'e']) assert.match(find(`field-${id}`).textContent, /cannot be filled in with this version/);
+});
+
+test('no access and other trouble are said, with a way to the settings', async () => {
+  let error = noAccess();
+  const warn = console.warn; const warned = []; console.warn = (...words) => warned.push(words);
+  await show({ form: visit, device: { takePhoto: async () => { throw error; } } });
+  await press('photos-take');
+  assert.match(find('trouble-photos').textContent, /may not use/);
+  await press('settings-photos');
+  assert.equal(log.said.at(-1), 'settings');
+  assert.equal(warned.length, 0);
+  error = new Error('Camera is broken');
+  await press('photos-take');
+  console.warn = warn;
+  assert.match(find('trouble-photos').textContent, /did not work/);
+  assert.equal(find('settings-photos'), null);
+  assert.equal(warned.length, 1);
+});
+
+test('files, a signature, a location and a code', async () => {
+  const sent = [];
+  const pdf = { uri: 'file:///cache/My%20offer.pdf', type: 'application/pdf', size: 2500 };
+  const device = {
+    choosePhotos: async () => [jpg('a')], chooseFiles: async ({ types }) => (assert.deepEqual(types, ['application/pdf']), [pdf]),
+    locate: async () => ({ latitude: 52.5200066, longitude: 13.404954, accuracy: 12, at: '2026-12-28T10:00:00.000Z', altitude: 5 }),
+    Scanner: native.View, signature: Signatures,
+  };
+  await show({ form: visit, device, summary: true, onSubmit: (answers) => void sent.push(answers) });
+  await press('photos-choose');
+  await press('papers-choose');
+  assert.match(find('papers-file-0').textContent, /My offer\.pdf2 KB/);
+  await press('form-review');
+  assert.equal(props('sign-signature').error, 'Please fill this in.');
+  assert.equal(find('error-signature'), null);
+  await act(async () => props('sign-signature').onChange(drawing));
+  assert.equal(props('sign-signature').error, undefined);
+  assert.equal(props('sign-signature').labels.pad, 'Driver, required');
+  await press('locate-where');
+  assert.equal(find('value-where').textContent, '52.52001; 13.40495 ± 12 m');
+  await press('scan-code');
+  const scanner = document.querySelector('sheet view view').firstChild.props;
+  assert.deepEqual(scanner.kinds, ['qr']);
+  await act(async () => scanner.onCode('4006381333931'));
+  assert.equal(document.querySelector('sheet'), null);
+  assert.equal(props('input-code').defaultValue, '4006381333931');
+  await press('form-review');
+  assert.ok(find('summary-photos-photo-0') && find('summary-papers-file-0'));
+  assert.equal(find('summary-photos-remove-0'), null);
+  assert.match(find('summary-where').textContent, /52\.52001/);
+  await press('form-submit');
+  assert.deepEqual(sent[0], { photos: [jpg('a')], papers: [{ uri: pdf.uri, name: 'My offer.pdf', type: pdf.type, size: 2500 }], signature: drawing, where: { latitude: 52.5200066, longitude: 13.404954, accuracy: 12, at: '2026-12-28T10:00:00.000Z' }, code: '4006381333931' });
+  assert.deepEqual(checkAnswers(visit, JSON.parse(JSON.stringify(sent[0]))), { answers: sent[0], errors: [], unchecked: [] });
+});
+
+test('a row that is gone when its photo or location arrives', async () => {
+  const ref = React.createRef(); let give;
+  const parts = one({ name: 'parts', type: 'list', label: 'Parts', minRows: 1, fields: [{ name: 'photos', type: 'photo' }, { name: 'at', type: 'location' }] });
+  const later = () => new Promise((done) => { give = done; });
+  await show({ form: parts, ref, device: { takePhoto: later, locate: later } });
+  const id = ref.current.engine.idAt('parts[0].photos');
+  await press(`${id}-take`);
+  await press('parts-remove-0');
+  await act(async () => give([jpg('a')]));
+  await press('parts-add');
+  await press(`locate-${ref.current.engine.idAt('parts[0].at')}`);
+  await press('parts-remove-0');
+  await act(async () => give({ latitude: 1, longitude: 2 }));
+  assert.deepEqual(ref.current.engine.answers(), {});
+  await assert.rejects(ref.current.addFiles('parts[4].photos', [jpg('a')]), /no field/);
+});
+
+/** Files as a phone has them: copies get another name, and all addresses change when the app is updated. */
+const phone = () => {
+  const kept = new Map();
+  let home = 'file:///one', count = 0;
+  const files = { keep: async (uri) => { if (uri.includes('full')) throw new Error('No space left'); const name = `kept-${++count}`; kept.set(name, uri); return name; }, uri: (name) => `${home}/${name}`, remove: (name) => kept.delete(name) };
+  return { kept, files, update: () => { home = 'file:///two'; } };
+};
+const again = async () => { await act(async () => root.unmount()); root = createRoot(document.getElementById('root')); };
+const small = one({ name: 'plate', type: 'text' }, { name: 'photos', type: 'photo' });
+
+test('photos of a draft: copied, found after an update of the app, and removed once sent', async () => {
+  const { kept, files, update } = phone();
+  const drafts = createDrafts({ storage: createMemoryStorage(), delay: 1 });
+  const device = { files, takePhoto: async () => [jpg('a')], choosePhotos: async () => [jpg('b'), jpg('c')] };
+  await showDraft({ drafts, form: small, device });
+  await press('photos-take');
+  await press('photos-choose');
+  await press('photos-remove-1');
+  await wait(30);
+  const draft = (await drafts.read('car-1')).value;
+  assert.deepEqual(draft.files, ['kept-1', 'kept-2', 'kept-3']);
+  assert.doesNotMatch(JSON.stringify(draft), /file:/);
+  await again();
+  update();
+  const sent = [];
+  let refuse = true;
+  await showDraft({ drafts, form: small, device, onSubmit: async (answers) => { sent.push(answers); assert.equal(kept.size, 3); if (refuse) throw new Error('Offline'); } });
+  await press('draft-resume');
+  const warn = console.warn; console.warn = () => {};
+  await press('form-submit');
+  await wait(20);
+  console.warn = warn;
+  assert.equal(kept.size, 3);
+  refuse = false;
+  await press('form-submit');
+  await wait(20);
+  assert.deepEqual(sent[1].photos.map(({ uri }) => uri), ['file:///two/kept-1', 'file:///two/kept-3']);
+  assert.equal(kept.size, 0);
+  assert.equal(await drafts.read('car-1'), null);
+});
+
+test('starting again removes the photos of the draft', async () => {
+  const { kept, files } = phone();
+  const drafts = createDrafts({ storage: createMemoryStorage(), delay: 1 });
+  const device = { files, takePhoto: async () => [jpg('a')] };
+  await showDraft({ drafts, form: small, device });
+  await press('photos-take');
+  await wait(30);
+  await again();
+  await showDraft({ drafts, form: small, device });
+  await press('draft-again');
+  await wait(20);
+  assert.equal(kept.size, 0);
+  assert.equal(find('photos-photo-0'), null);
+});
+
+test('a photo that was taken while Android closed the app comes back', async () => {
+  const { files } = phone();
+  const drafts = createDrafts({ storage: createMemoryStorage(), delay: 1 });
+  const ref = React.createRef();
+  await showDraft({ drafts, form: small, device: { files, takePhoto: () => new Promise(() => {}) } });
+  await press('photos-take');
+  await wait(30);
+  const { waiting } = (await drafts.read('car-1')).value;
+  assert.equal(waiting.at, 'photos');
+  assert.ok(Math.abs(Date.now() - waiting.since) < 5000);
+  await again();
+  await showDraft({ drafts, form: small, ref, device: { files, pending: async (since) => (assert.equal(since, waiting.since), [jpg('late')]) } });
+  await press('draft-resume');
+  await wait(30);
+  assert.equal(ref.current.engine.answers().photos[0].name, 'late.jpg');
+  assert.equal((await drafts.read('car-1')).value.waiting, undefined);
+});
+
+test('opening the camera and going back leaves no draft', async () => {
+  const drafts = createDrafts({ storage: createMemoryStorage(), delay: 1 });
+  await showDraft({ drafts, form: small, device: { files: phone().files, takePhoto: async () => { await new Promise((done) => setTimeout(done, 15)); return null; } } });
+  await press('photos-take');
+  await wait(50);
+  assert.equal(await drafts.read('car-1'), null);
+});
+
+test('a photo that cannot be kept is said, and those before it stay', async () => {
+  const drafts = createDrafts({ storage: createMemoryStorage(), delay: 1 });
+  const ref = React.createRef();
+  await showDraft({ drafts, form: small, ref, device: { files: phone().files, choosePhotos: async () => [jpg('a'), jpg('full')] } });
+  const warn = console.warn; console.warn = () => {};
+  await press('photos-choose');
+  console.warn = warn;
+  assert.match(find('trouble-photos').textContent, /did not work/);
+  assert.equal(ref.current.engine.answers().photos.length, 1);
+});
+
+test('the form waits for photos that are being copied', async () => {
+  let done; const sent = [];
+  const ref = React.createRef();
+  const drafts = createDrafts({ storage: createMemoryStorage(), delay: 1 });
+  const files = { ...phone().files, keep: () => new Promise((give) => { done = give; }) };
+  await showDraft({ drafts, form: small, ref, device: { files, takePhoto: async () => [jpg('a')] }, onSubmit: (answers) => void sent.push(answers) });
+  await press('photos-take');
+  assert.equal(props('form-submit').disabled, true);
+  let result; await act(async () => { result = ref.current.submit(); });
+  assert.equal(sent.length, 0);
+  await act(async () => { done('x'); await result; });
+  assert.equal(sent[0].photos.length, 1);
+  assert.equal(!!props('form-submit').disabled, false);
+});
+
+const rows = { version: 3, title: 'Return', pages: [{ fields: [{ name: 'photos', type: 'photo' }, { name: 'parts', type: 'list', fields: [{ name: 'uri', type: 'text' }, { name: 'photos', type: 'photo' }] }] }] };
+const filled = { photos: [jpg('a')], parts: [{ uri: 'not a file' }, { photos: [jpg('b'), jpg('c')] }] };
+
+test('sent later: each file once, then the answers, also after the app was closed', async () => {
+  const { kept, files } = phone();
+  const storage = createMemoryStorage();
+  let online = false, broken = true; const uploads = [], sent = [];
+  const make = () => {
+    let tell;
+    const outbox = createOutbox({
+      storage, files, backoff: () => 1e6, network: (listener) => { tell = listener; listener(online); },
+      handlers: { visit: formSender({
+        upload: async (file, { id, onProgress }) => { uploads.push(`${file.name} ${kept.get(file.uri.split('/').pop())}`); assert.match(id, /-\d$/); onProgress(0.5); if (file.name === 'c.jpg' && broken) throw new Error('Too slow'); return `https://example.com/${file.name}`; },
+        send: async (answers, { title, version }) => { sent.push({ answers, title, version }); },
+      }) },
+    });
+    return { outbox, connect: () => { online = true; tell(true); } };
+  };
+  const first = make();
+  await sendLater(first.outbox, 'visit', rows, filled);
+  assert.equal(kept.size, 3);
+  assert.doesNotMatch(JSON.stringify(first.outbox.getState().jobs[0].payload), /file:/);
+  await act(async () => root.render(h(SendingList, { outbox: first.outbox })));
+  assert.match(document.body.textContent, /ReturnWaits for a connection/);
+  await act(async () => first.connect());
+  await wait(20);
+  assert.equal(sent.length, 0);
+  first.outbox.close();
+  broken = false;
+  const second = make();
+  await wait(20);
+  assert.deepEqual(uploads, ['a.jpg file:///cache/a.jpg', 'b.jpg file:///cache/b.jpg', 'c.jpg file:///cache/c.jpg', 'c.jpg file:///cache/c.jpg']);
+  const there = (name) => ({ ...jpg(name), uri: `https://example.com/${name}.jpg` });
+  assert.deepEqual(sent, [{ title: 'Return', version: 3, answers: { photos: [there('a')], parts: [{ uri: 'not a file' }, { photos: [there('b'), there('c')] }] } }]);
+  assert.equal(kept.size, 0);
+  second.outbox.close();
+});
+
+test('a form the server refuses: said in the list, opened again with its photos, tried again, deleted', async () => {
+  const { kept, files } = phone();
+  const opened = [], removed = []; let go;
+  const outbox = createOutbox({ storage: createMemoryStorage(), files, handlers: { visit: formSender({ upload: async (file, { onProgress }) => { if (file.name === 'b.jpg') { onProgress(0.5); await new Promise((done) => { go = done; }); } return 'https://example.com/x'; }, send: () => { throw permanent('This plate is not known.'); } }) } });
+  await act(async () => root.render(h(SendingList, { outbox, onOpen: (job) => opened.push(answersOf(job)), onRemove: (job) => removed.push(job.id) })));
+  assert.equal(document.body.textContent, '');
+  let id; await act(async () => { id = await sendLater(outbox, 'visit', rows, filled, { title: 'Car 7' }); });
+  await wait(20);
+  assert.match(document.body.textContent, /Car 7Sending file 2 of 3/);
+  await act(async () => go());
+  await wait(20);
+  assert.match(find(`sending-${id}`).textContent, /Not sent: This plate is not known\./);
+  await press(`reopen-${id}`);
+  assert.deepEqual(opened[0].parts[1].photos.map(({ uri, name }) => [kept.has(uri.split('/').pop()), name]), [[true, 'b.jpg'], [true, 'c.jpg']]);
+  await press(`delete-${id}`);
+  assert.deepEqual(removed, [id]);
+  await press(`retry-${id}`);
+  await wait(20);
+  assert.equal(outbox.getState().jobs[0].state, 'failed');
+  await act(async () => outbox.remove(id));
+  assert.equal(document.body.textContent, '');
+  assert.equal(kept.size, 0);
+  outbox.close();
+});
+
+test('a photo that was taken while Android had closed the app', async () => {
+  const now = Date.now(); let files = [];
+  class Directory { constructor(...parts) { this.uri = parts.join('/'); this.exists = this.uri === 'file:///cache/ImagePicker'; } list() { return files; } }
+  const make = (native) => expoDevice({ FileSystem: { Paths: { document: 'file:///doc', cache: 'file:///cache' }, Directory }, ImagePicker: { getPendingResultAsync: native } });
+  const file = (name, time, size = 5) => ({ uri: `file:///cache/ImagePicker/${name}`, lastModified: now + time, size });
+  const device = make(async () => null);
+  const since = now - 60000;
+  assert.equal(await device.pending(since), null);
+  // One from before, an empty one, something else, the one that was taken, and one of another form since the app is back.
+  files = [file('new.jpeg', 60000), file('mine.jpeg', -20000), file('later.jpeg', -10000), file('old.jpeg', -90000), file('empty.jpeg', -30000, 0), { uri: 'file:///cache/ImagePicker/sub' }, file('x.mp4', -40000)];
+  assert.deepEqual(await device.pending(since), [{ uri: 'file:///cache/ImagePicker/mine.jpeg', type: 'image/jpeg', size: 5 }]);
+  files = [file('new.jpeg', 60000)];
+  assert.equal(await device.pending(since), null);
+  // Hours later it is no longer from that camera.
+  files = [file('mine.jpeg', -20000)];
+  assert.equal(await device.pending(now - 5 * 3600000), null);
+  // What the picker remembers comes first.
+  assert.equal((await make(async () => ({ canceled: false, assets: [{ uri: 'file:///b.jpg', width: 1, height: 1 }] })).pending(since))[0].uri, 'file:///b.jpg');
+});
+
+test('the modules of Expo', async () => {
+  const disk = new Set(['file:///cache/a.jpg']); const asked = [];
+  class Directory { constructor(...parts) { this.uri = parts.map((part) => part.uri ?? part).join('/'); } create() {} }
+  class File { constructor(...parts) { this.uri = parts.map((part) => part.uri ?? part).join('/'); } get exists() { return disk.has(this.uri); } async copy(to) { if (!this.exists) throw new Error('gone'); disk.add(to.uri); } delete() { disk.delete(this.uri); } }
+  const FileSystem = { Paths: { document: 'file:///doc' }, Directory, File };
+  const photo = { uri: 'file:///cache/a.jpg', width: 4, height: 3, fileName: null, fileSize: 9 };
+  let granted = true;
+  const device = expoDevice({
+    FileSystem,
+    ImagePicker: { requestCameraPermissionsAsync: async () => ({ granted }), launchCameraAsync: async (options) => (asked.push(options), { canceled: false, assets: [photo] }), launchImageLibraryAsync: async (options) => (asked.push(options), { canceled: true, assets: null }), getPendingResultAsync: async () => ({ code: 'E', message: 'x' }) },
+    DocumentPicker: { getDocumentAsync: async (options) => (asked.push(options), { canceled: false, assets: [{ uri: 'file:///cache/x', name: 'x.pdf', mimeType: 'application/pdf' }] }) },
+    Location: { requestForegroundPermissionsAsync: async () => ({ granted }), getCurrentPositionAsync: () => (granted === 'slow' ? new Promise(() => {}) : Promise.resolve({ coords: { latitude: 1, longitude: 2, accuracy: 3.6 }, timestamp: 0 })) },
+  }, { quality: 0.5, locationTimeout: 0.01 });
+  assert.deepEqual(await device.takePhoto(), [{ uri: photo.uri, name: undefined, type: 'image/jpeg', size: 9, width: 4, height: 3 }]);
+  assert.equal(await device.choosePhotos({ limit: 2 }), null);
+  assert.equal(asked[0].quality, 0.5);
+  assert.deepEqual([asked[1].allowsMultipleSelection, asked[1].selectionLimit, asked[1].preferredAssetRepresentationMode], [true, 2, 'compatible']);
+  assert.equal((await device.chooseFiles({ limit: 1 }))[0].type, 'application/pdf');
+  assert.deepEqual([asked[2].type, asked[2].multiple], ['*/*', false]);
+  assert.equal(await device.pending(0), null);
+  assert.deepEqual(await device.locate(), { latitude: 1, longitude: 2, accuracy: 4, at: '1970-01-01T00:00:00.000Z' });
+  granted = 'slow';
+  await assert.rejects(device.locate(), /in time/);
+  granted = false;
+  await assert.rejects(device.takePhoto(), (error) => error.noAccess);
+  await assert.rejects(device.locate(), (error) => error.noAccess);
+  assert.equal(device.Scanner, undefined);
+  const name = await device.files.keep(photo.uri);
+  assert.match(name, /\.jpg$/);
+  assert.ok(disk.has(device.files.uri(name)) && device.files.uri(name).startsWith('file:///doc/forms/'));
+  device.files.remove(name);
+  device.files.remove(name);
+  assert.equal(disk.size, 1);
+  assert.match(expoFiles(FileSystem, 'outbox').uri('a'), /doc\/outbox\/a$/);
+});
+
+test('the scanner of Expo asks for the camera first', async () => {
+  let granted = false; const seen = [];
+  const { Scanner } = expoDevice({ Camera: { CameraView: native.View, Camera: { requestCameraPermissionsAsync: async () => ({ granted }) } } });
+  await show({ form: visit, device: { Scanner } });
+  await press('scan-code');
+  assert.match(find('trouble-code').textContent, /may not use/);
+  assert.equal(document.querySelector('sheet'), null);
+  granted = true;
+  await act(async () => root.render(h(Scanner, { onCode: (text) => seen.push(text), onError: assert.fail })));
+  const camera = document.querySelector('view').props;
+  assert.ok(camera.barcodeScannerSettings.barcodeTypes.includes('ean13'));
+  camera.onBarcodeScanned({ data: 'x' });
+  assert.deepEqual(seen, ['x']);
+});
+
+const places = { language: 'en', pages: [{ fields: [
+  { name: 'country', type: 'choice', label: { en: 'Country', de: 'Land' }, options: ['de', 'fr'] },
+  { name: 'city', type: 'choice', label: { en: 'City', de: 'Stadt' }, optionsFrom: { url: 'https://x.org/{country}' } },
+] }] };
+const choose = async (id) => { await press(id); await act(async () => new Promise((done) => setTimeout(done, 300))); await rest(); };
+
+test('options of a server: waits, loads, fails, tries again', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const asked = []; let answer = async () => { throw new Error('offline'); };
+  const loadOptions = (request) => { asked.push(request); return answer(request); };
+  await show({ form: places, loadOptions, summary: true, onSubmit() {} });
+  assert.equal(find('options-city').textContent, 'Please answer “Country” first.');
+  assert.equal(props('open-city').disabled, true);
+  await choose('country-de');
+  assert.equal(find('options-city').textContent, 'The options could not be loaded.');
+  assert.match(props('reload-city').accessibilityLabel, /City.*Try again/);
+  let ready; answer = () => new Promise((done) => { ready = done; });
+  await press('reload-city');
+  assert.equal(find('options-city').textContent, 'Loading…');
+  await act(async () => ready([{ value: 'b', label: 'Berlin' }]));
+  assert.equal(find('options-city'), null);
+  await press('open-city');
+  await press('city-b');
+  assert.match(find('open-city').textContent, /Berlin/);
+  await press('form-review');
+  assert.match(find('summary-city').textContent, /Berlin/);
+  await press('form-back');
+  answer = async () => ['Paris'];
+  await choose('country-fr');
+  assert.doesNotMatch(find('open-city').textContent, /Berlin/);
+  assert.deepEqual(asked.map(({ url, name, language }) => [url, name, language]), [['https://x.org/de', 'city', 'en-US'], ['https://x.org/de', 'city', 'en-US'], ['https://x.org/fr', 'city', 'en-US']]);
+});
+
+test('without loadOptions they are fetched, and one request is enough for several rows', async (t) => {
+  const fetched = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => { fetched.push([url, options.credentials]); return { ok: true, json: async () => ['a', 'b'] }; });
+  await show({ form: one({ name: 'l', type: 'list', label: 'L', minRows: 2, fields: [{ name: 'c', type: 'choice', menu: false, optionsFrom: { url: 'https://x.org/all' } }] }), answers: { l: [{ c: 'b' }, {}] } });
+  await rest();
+  assert.deepEqual(fetched, [['https://x.org/all', 'omit']]);
+  assert.equal(document.querySelectorAll('[data-id$="/c-b"]').length, 2);
+});
+
+test('the texts follow the language, and the answers stay', async () => {
+  await show({ form: places, loadOptions: async () => ['Berlin'] });
+  await choose('country-de');
+  assert.match(find('field-country').textContent, /Country/);
+  await show({ form: places, loadOptions: async () => ['Berlin'], locale: 'de-DE' });
+  assert.match(find('field-country').textContent, /Land/);
+  assert.equal(props('country-de').accessibilityState.checked, true);
+});
+
+test('shows answers that were sent', async () => {
+  const old = { title: { en: 'Visit', de: 'Besuch' }, pages: [
+    { title: 'First', fields: [{ name: 'who', type: 'text', label: 'Who' }, { name: 'day', type: 'date', label: 'Day' }, { name: 'empty', type: 'text', label: 'Empty' }, { name: 'n', type: 'note', text: 'x' }] },
+    { title: 'Second', fields: [{ name: 'sum', type: 'result', label: 'Sum', value: 1 }, { name: 'pics', type: 'photo', label: 'Pics' }, { name: 'sign', type: 'signature', label: 'Sign' }, { name: 'parts', type: 'list', label: 'Parts', fields: [{ name: 'part', type: 'text', label: 'Part' }] }] },
+    { title: 'Third', fields: [{ name: 'later', type: 'text', label: 'Later' }] },
+  ] };
+  const answers = { who: 'Ana', day: '2027-03-05', sum: 9, pics: [{ uri: 'https://x.y/1.jpg', name: '1.jpg' }], sign: { width: 1, height: 1, strokes: [], typed: { text: 'Ana L' } }, parts: [{ part: 'Door' }] };
+  const view = async (more) => { await act(async () => root.render(h(FormAnswers, { form: old, answers, locale: 'de-DE', ...more }))); await rest(); };
+  await view();
+  const text = find('answers').textContent;
+  assert.match(text, /^BesuchFirstWhoAnaDay5. März 2027EmptyNo answerSecondSum9Pics/);
+  assert.match(text, /SignAna L.*Door.*ThirdLaterNo answer$/);
+  assert.ok(find('summary-pics-photo-0'));
+  assert.equal(document.querySelectorAll('[data-id^="change-"], field, [data-id*="remove"]').length, 0);
+  await press('summary-pics-photo-0');
+  assert.ok(find('photo-close'));
+  await press('photo-close');
+  await view({ onlyAnswered: true, labels: { signed: 'Unterschrieben' }, device: { signature: { Signature: ({ drawing }) => h('i', null, `drawn ${drawing.typed.text}`) } } });
+  assert.doesNotMatch(find('answers').textContent, /Empty|Third/);
+  assert.match(find('summary-sign').textContent, /drawn Ana L/);
+  // Other answers in the same place.
+  await view({ answers: { who: 'Ben', pics: 'none', sign: 5 } });
+  assert.match(find('answers').textContent, /WhoBen.*Picsnone.*Sign5/);
+});
+
+test('shows the labels of options from a server', async () => {
+  const city = one({ name: 'city', type: 'choice', label: 'City', optionsFrom: { url: 'https://x.y/c' } });
+  const asked = [];
+  const loadOptions = async ({ name }) => { asked.push(name); return [{ value: 'b', label: 'Berlin' }]; };
+  const view = async (more) => { await act(async () => root.render(h(FormAnswers, { key: JSON.stringify(more), form: city, answers: { city: 'b' }, locale: 'en', loadOptions, ...more }))); await rest(); };
+  await view({ loadOptions: false });
+  assert.equal(find('summary-city').textContent, 'Cityb');
+  await view({ options: { city: [{ value: 'b', label: 'Bern' }] } });
+  assert.equal(find('summary-city').textContent, 'CityBern');
+  assert.deepEqual(asked, []);
+  await view({ n: 3 });
+  assert.equal(find('summary-city').textContent, 'CityBerlin');
+  assert.deepEqual(asked, ['city']);
 });

@@ -1,8 +1,9 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Day } from './day';
+import type { FormDevice, PickedFile } from './device';
 import type { FormEngine } from './engine';
 import type { Look } from './theme';
-import type { FieldState } from './types';
+import type { Field, FieldState, Option } from './types';
 
 export interface FormLabels {
   submit: string;
@@ -29,6 +30,12 @@ export interface FormLabels {
   choose: string;
   search: string;
   nothingFound: string;
+  /** While options come from a server. */
+  loadingOptions: string;
+  optionsFailed: string;
+  tryAgain: string;
+  /** For options that hang on another answer, such as the cities of a country. */
+  answerFirst(name: string): string;
   done: string;
   clear: string;
   close: string;
@@ -39,6 +46,30 @@ export interface FormLabels {
   chooseYear: string;
   hour: string;
   minute: string;
+  takePhoto: string;
+  choosePhotos: string;
+  chooseFiles: string;
+  photo(number: number, count: number): string;
+  /** For a photo the phone cannot show. */
+  noPreview: string;
+  locate: string;
+  locating: string;
+  locateAgain: string;
+  /** After a location, for instance "± 12 m". */
+  within(meters: string): string;
+  scan: string;
+  /** Below the picture of the camera. */
+  scanHint: string;
+  signed: string;
+  /** Texts for the pad, see `labels` of `@editora/react-native-signature`. */
+  signature?: Record<string, string>;
+  /** When the person does not allow the camera or the location. */
+  noAccess: string;
+  openSettings: string;
+  /** When the camera, the location or a file does not work. */
+  failed: string;
+  /** For a field that needs something the app does not offer. */
+  notHere: string;
 }
 
 export interface FieldRenderProps {
@@ -75,7 +106,15 @@ export interface FormContext {
   hold(still: boolean): void;
   /** Where a field sits, to bring it into view. */
   place(id: string, view: unknown): void;
+  device(): FormDevice;
+  /** Asks again for options that could not be loaded. */
+  reload(id: string): void;
+  /** Gets files from a picker, keeps them and adds them to a field. */
+  fetchFiles(id: string, get: () => Promise<PickedFile[] | null>): Promise<void>;
   renderField?: (props: FieldRenderProps) => React.ReactNode | undefined;
+  /** Of answers that are only read: options the app has at hand, and whether fields without an answer are left out. */
+  known?(field: Field): readonly Option[] | undefined;
+  onlyAnswered?: boolean;
 }
 
 export const Context = createContext<FormContext | null>(null);

@@ -4,6 +4,8 @@ import type { Calculation, Condition, Operand, Test } from './types';
 export interface Scope {
   read(name: string): unknown;
   rows(name: string): Scope[];
+  /** What people call a field. */
+  nameOf?(name: string): string;
 }
 
 export const own = (thing: object, key: string) => Object.prototype.hasOwnProperty.call(thing, key);

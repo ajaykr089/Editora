@@ -1,23 +1,27 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { I18nManager, Pressable, Text, TextInput, View, type InputHandle } from 'react-native';
+import { ActivityIndicator, I18nManager, Pressable, Text, TextInput, View, type InputHandle } from 'react-native';
 import { useField, useFormContext } from './context';
-import { optionsOf } from './engine';
 import { readNumber, writeNumber } from './numbers';
 import { bold, Button, Mark, nameOf, Picture, Rating, Slider, small, spoken, words, type Part } from './parts';
+import { Files, Scan, Sign, Where } from './capture';
 import { DateInput, inOrder, Menu, TimeInput } from './pickers';
 import type { Field } from './types';
 
 const MANY = 8;
-const isMenu = (field: Field) => (field.type === 'choice' || field.type === 'choices') && (field.menu ?? field.options.length > MANY);
+const isMenu = (field: Field) => (field.type === 'choice' || field.type === 'choices') && (field.menu ?? (field.options?.length ?? Infinity) > MANY);
 /** Their label is read together with them, so it is not read twice. */
 const SAYS_ITS_LABEL = ['text', 'number', 'date', 'time', 'slider', 'rating', 'yesno', 'choice', 'choices'];
 
 function Inside(part: Part) {
   const { field } = part.state;
   switch (field.type) {
-    case 'text': case 'number': return <Typed {...part} />;
+    case 'text': return field.scan && !part.state.readOnly ? <><Typed {...part} /><Scan {...part} /></> : <Typed {...part} />;
+    case 'number': return <Typed {...part} />;
+    case 'photo': case 'file': return <Files {...part} />;
+    case 'signature': return <Sign {...part} />;
+    case 'location': return <Where {...part} />;
     case 'yesno': return <Options {...part} />;
-    case 'choice': case 'choices': return isMenu(field) ? <Menu {...part} /> : <Options {...part} />;
+    case 'choice': case 'choices': return <>{isMenu(field) ? <Menu {...part} /> : part.state.options ? <Options {...part} /> : null}<Loading {...part} /></>;
     case 'date': return <DateInput {...part} />;
     case 'time': return <TimeInput {...part} />;
     case 'rating': return <Rating {...part} />;
@@ -52,7 +56,7 @@ export const FieldView = memo(function FieldView({ id }: { id: string }) {
       )}
       {field.hint ? <Text style={small(look)}>{field.hint}</Text> : null}
       {own !== undefined ? own : <Inside state={state} form={form} />}
-      {error ? <Text testID={`error-${id}`} accessibilityLiveRegion="polite" style={small(look, { color: look.colors.dangerText })}>{error}</Text> : null}
+      {error && !(field.type === 'signature' && own === undefined && form.device().signature) ? <Text testID={`error-${id}`} accessibilityLiveRegion="polite" style={small(look, { color: look.colors.dangerText })}>{error}</Text> : null}
     </View>
   );
 });
@@ -127,7 +131,7 @@ function Options({ state, form }: Part) {
   const several = field.type === 'choices';
   const chosen = several ? ((value as unknown[] | undefined) ?? []) : [value];
   const full = field.type === 'choices' && field.maxChoices !== undefined && chosen.length >= field.maxChoices;
-  const options = field.type === 'yesno' ? [{ value: true, label: labels.yes }, { value: false, label: labels.no }] : optionsOf(field);
+  const options = field.type === 'yesno' ? [{ value: true, label: labels.yes }, { value: false, label: labels.no }] : state.options ?? [];
   return (
     <View accessibilityRole={several ? undefined : 'radiogroup'} accessibilityLabel={spoken(state, form)} style={{ gap: 8, flexDirection: field.type === 'yesno' ? 'row' : 'column' }}>
       {options.map((option) => {
@@ -143,7 +147,7 @@ function Options({ state, form }: Part) {
             disabled={off}
             // A second press takes the answer away again, unless there has to be one.
             onPress={() => {
-              if (several) engine.set(id, on ? chosen.filter((one) => one !== option.value) : inOrder([...chosen, option.value], optionsOf(field)));
+              if (several) engine.set(id, on ? chosen.filter((one) => one !== option.value) : inOrder([...chosen, option.value], state.options ?? []));
               else engine.set(id, on && !state.required ? undefined : option.value);
               // Of several, the first press is not the end: "at least two" would be an error at once.
               if (!several || on) engine.leave(id);
@@ -155,6 +159,21 @@ function Options({ state, form }: Part) {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Says why there are no options yet. */
+function Loading({ state, form }: Part) {
+  const { id, optionsState, optionsNeed } = state;
+  const { look, labels } = form;
+  if (!optionsState) return null;
+  const failed = optionsState === 'failed';
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      {optionsState === 'loading' ? <ActivityIndicator size="small" color={look.colors.mutedText} /> : null}
+      <Text testID={`options-${id}`} accessibilityLiveRegion="polite" style={small(look, { flexShrink: 1, color: failed ? look.colors.dangerText : look.colors.mutedText })}>{failed ? labels.optionsFailed : optionsState === 'loading' ? labels.loadingOptions : labels.answerFirst(optionsNeed!)}</Text>
+      {failed ? <Button look={look} testID={`reload-${id}`} label={labels.tryAgain} spoken={spoken(state, form, labels.tryAgain)} onPress={() => form.reload(id)} /> : null}
     </View>
   );
 }

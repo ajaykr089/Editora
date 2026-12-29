@@ -1,5 +1,11 @@
 # @editora/react-native-drafts
 
+## 0.2.0
+
+### Minor Changes
+
+- 871e902: Jobs of the outbox have `files`: where their files are now, to show a photo that waits or to open what was sent once more.
+
 ## 0.1.1
 
 ### Patch Changes

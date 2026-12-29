@@ -293,3 +293,160 @@ test('problems of the new fields are named', () => {
   ]) assert.match(says(field).join(), wanted, JSON.stringify(field));
   assert.match(findProblems(one({ name: 'n', type: 'note' }, text('x', { showIf: { n: { answered: true } } })))[0].message, /has no answer/);
 });
+
+test('photos, files, signatures and locations from outside are checked, and cleaned of what does not belong', () => {
+  const engine = require('../dist/cjs/engine.js');
+  const form = { pages: [{ fields: [
+    { name: 'photos', type: 'photo', min: 2, max: 3 }, { name: 'papers', type: 'file', types: ['application/pdf', 'text/*'], maxSize: 1 },
+    { name: 'sign', type: 'signature', typing: false }, { name: 'where', type: 'location' }, { name: 'more', type: 'text', showIf: { photos: { answered: true } } },
+  ] }] };
+  assert.deepEqual(engine.findProblems(form), []);
+  const wrong = (answers) => Object.fromEntries(engine.checkAnswers(form, answers).errors.map(({ at, message }) => [at, message]));
+  const file = (more) => ({ uri: 'https://example.com/a', name: 'a', ...more });
+  const points = [1, 2, 3, 0];
+  assert.deepEqual(wrong({ photos: [file()] }), { photos: 'Please add at least 2.' });
+  assert.deepEqual(wrong({ photos: [file(), file(), file(), file()] }), { photos: 'At most 3.' });
+  assert.deepEqual(wrong({ photos: [file(), file({ type: 'video/mp4' })] }), { photos: 'This kind of file cannot be used here.' });
+  assert.deepEqual(wrong({ papers: [file({ type: 'TEXT/plain' }), file({ type: 'application/pdf', size: 2 * 1024 * 1024 })] }), { papers: 'At most 1 MB for each file.' });
+  for (const bad of ['x', [], [1], [{ name: 'a' }], [{ uri: '' }], [file({ uri: 'x'.repeat(9000) })], Array(101).fill(file()), { uri: 'a' }]) if (bad.length !== 0) assert.deepEqual(wrong({ papers: bad }), { papers: 'This answer does not fit.' }, JSON.stringify(bad).slice(0, 50));
+  for (const bad of ['x', {}, { width: 1, height: 1, strokes: [] }, { width: 1, height: 1, strokes: [{ points: [1, 2, 3] }] }, { width: 1, height: 1, strokes: [{ points: [1, 2, 3, null] }] }, { width: 1, height: 1, strokes: [], typed: { text: 'Ada' } }]) assert.deepEqual(wrong({ sign: bad }), { sign: 'This answer does not fit.' });
+  for (const bad of ['x', { latitude: 91, longitude: 0 }, { latitude: '1', longitude: 0 }, { latitude: 0, longitude: NaN }]) assert.deepEqual(wrong({ where: bad }), { where: 'This answer does not fit.' });
+  const { answers, errors } = engine.checkAnswers(form, {
+    photos: [file({ evil: 1, size: -1, width: 5 }), file({ name: 7 })], sign: { width: 1, height: 1, evil: 1, strokes: [{ points, evil: 1, color: '#fff' }] }, where: { latitude: 1, longitude: 2, evil: 1, at: 'never' }, more: 'x',
+  });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(answers, { photos: [file({ width: 5 }), file({ name: 'file' })], sign: { width: 1, height: 1, strokes: [{ points, color: '#fff' }] }, where: { latitude: 1, longitude: 2 }, more: 'x' });
+  const draft = engine.createForm(form, { tolerant: true, answers: { photos: [file(), 5], sign: 'x', where: { latitude: 1, longitude: 2 } } });
+  assert.deepEqual(draft.answers(), { photos: [file()], where: { latitude: 1, longitude: 2 } });
+});
+
+test('wrong settings of photos and files are found', () => {
+  const engine = require('../dist/cjs/engine.js');
+  const find = (field) => engine.findProblems({ pages: [{ fields: [{ name: 'a', ...field }] }] }).map(({ at }) => at.split('.').pop());
+  assert.deepEqual(find({ type: 'photo', max: 101, min: 1.5, from: 'disk' }), ['min', 'max', 'from']);
+  assert.deepEqual(find({ type: 'file', types: 'pdf', maxSize: 0 }), ['types', 'maxSize']);
+  assert.deepEqual(find({ type: 'text', scan: [] }), ['scan']);
+  for (const type of ['photo', 'file', 'signature', 'location']) assert.deepEqual(find({ type, default: [] }), ['default']);
+});
+
+test('places of photos, also in rows', () => {
+  const engine = require('../dist/cjs/engine.js');
+  const form = { pages: [{ fields: [{ name: 'photos', type: 'photo' }, { name: 'parts', type: 'list', fields: [{ name: 'photos', type: 'photo' }] }] }] };
+  const file = (uri) => ({ uri, name: uri });
+  const answers = { parts: [{}, { photos: [file('b'), file('c')] }], photos: [file('a')] };
+  assert.deepEqual(engine.filesIn(form, answers).map(({ at, file }) => `${at} ${file.uri}`), ['photos[0] a', 'parts[1].photos[0] b', 'parts[1].photos[1] c']);
+  assert.equal(engine.mapFiles(form, answers, (one) => ({ ...one, uri: `${one.uri}!` })).parts[1].photos[1].uri, 'c!');
+  assert.equal(answers.parts[1].photos[1].uri, 'c');
+  const made = engine.createForm(form, { answers });
+  const id = made.idAt('parts[1].photos');
+  assert.equal(made.placeOf(id), 'parts[1].photos');
+  assert.equal(made.has(id), true);
+  assert.equal(made.idAt('parts[7].photos'), undefined);
+});
+
+const { checkAnswersWithOptions, inLanguage } = require('../dist/cjs/engine.js');
+const many = { language: 'en', title: { en: 'Order', de: 'Auftrag' }, pages: [{ title: { en: 'First', 'pt-BR': 'Primeira' }, fields: [
+  { name: 'kind', type: 'choice', label: { en: 'Kind', de: 'Art' }, options: [{ value: 'a', label: { en: 'Big', de: 'Groß' } }, 'b'], checks: [{ if: { kind: 'b' }, say: { en: 'Not now', de: 'Nicht jetzt' } }] },
+  { name: 'rows', type: 'list', fields: [{ name: 'what', type: 'text', hint: { fr: 'Quoi' }, placeholder: 'x' }] },
+] }] };
+
+test('texts in several languages', () => {
+  const de = createForm(many, { language: 'de-CH', answers: { kind: 'b', rows: [{}] } });
+  assert.equal(de.form.title, 'Auftrag');
+  assert.equal(de.state('kind').field.label, 'Art');
+  assert.deepEqual(de.state('kind').options, [{ value: 'a', label: 'Groß' }, { value: 'b', label: 'b' }]);
+  assert.deepEqual(de.errors().map(({ message }) => message), ['Nicht jetzt']);
+  // Missing there: the language of the form, else what there is.
+  assert.equal(de.pages()[0].title, 'First');
+  assert.equal(de.state(de.fieldsOf('rows', de.state('rows').rows[0])[0]).field.hint, 'Quoi');
+  assert.equal(inLanguage(many, 'pt').pages[0].title, 'Primeira');
+  assert.equal(inLanguage(many).title, 'Order');
+  assert.equal(inLanguage(order, 'de'), order);
+  assert.equal(checkAnswers(many, { kind: 'b' }, { language: 'de' }).errors[0].message, 'Nicht jetzt');
+  assert.equal(many.title.de, 'Auftrag');
+  const wrong = (label) => findProblems(one({ name: 'a', type: 'text', label })).length;
+  assert.deepEqual([wrong({}), wrong({ en: 1 }), wrong(3), wrong({ en: '' })], [1, 1, 1, 0]);
+});
+
+const cities = one(
+  { name: 'country', type: 'choice', label: 'Country', options: ['de', 'fr'] },
+  { name: 'city', type: 'choice', optionsFrom: { url: 'https://x.org/cities?c={country}', path: 'data.list', value: 'id', label: 'name' } },
+  { name: 'street', type: 'choices', optionsFrom: { url: 'https://x.org/streets/{city}' } },
+);
+const list = (...names) => ({ data: { list: names.map((name) => ({ id: name.toLowerCase(), name })) } });
+
+test('options from a server', () => {
+  const form = createForm(cities, { tolerant: true });
+  assert.deepEqual([form.state('city').optionsState, form.state('city').optionsNeed], ['waiting', 'Country']);
+  assert.deepEqual(form.missingOptions(), []);
+  form.set('country', 'de');
+  assert.equal(form.state('city').optionsState, 'loading');
+  const [{ url, ...rest }] = form.missingOptions();
+  assert.equal(url, 'https://x.org/cities?c=de');
+  assert.deepEqual(rest, { id: 'city', at: 'city', name: 'city' });
+  form.setOptions('city', url, 'failed');
+  assert.equal(form.state('city').optionsState, 'failed');
+  assert.deepEqual(form.missingOptions(), []);
+  form.setOptions('city', url, null);
+  assert.equal(form.missingOptions().length, 1);
+  // Too late: another country was chosen meanwhile.
+  form.set('country', 'fr');
+  form.setOptions('city', url, list('Berlin'));
+  assert.equal(form.state('city').options, undefined);
+  form.set('country', 'de');
+  form.setOptions('city', url, list('Berlin', 'Hamburg', 'Berlin'));
+  assert.deepEqual(form.state('city').options, [{ value: 'berlin', label: 'Berlin' }, { value: 'hamburg', label: 'Hamburg' }]);
+  form.set('city', 'berlin');
+  form.setOptions('street', 'https://x.org/streets/berlin', ['A', 'B', 3, null, {}]);
+  form.set('street', ['A', 3]);
+  assert.deepEqual(form.answers(), { country: 'de', city: 'berlin', street: ['A', 3] });
+  // What hangs on it goes with it, down to the last.
+  let told = 0;
+  form.watchAnswers(() => told++);
+  form.set('country', 'fr');
+  assert.deepEqual(form.answers(), { country: 'fr' });
+  assert.equal(told, 1);
+  assert.throws(() => form.setOptions('city', form.optionsUrl('city'), { data: 1 }), /no list/);
+});
+
+test('a draft waits for its options, and loses those that are gone', () => {
+  const form = createForm(cities, { tolerant: true, answers: { country: 'de', city: 'bonn', street: ['A', 'B'] } });
+  assert.deepEqual(form.answers(), { country: 'de', city: 'bonn', street: ['A', 'B'] });
+  form.setOptions('street', form.optionsUrl('street'), ['B']);
+  assert.deepEqual(form.answers().street, ['B']);
+  form.setOptions('city', form.optionsUrl('city'), list('Berlin'));
+  assert.deepEqual(form.answers(), { country: 'de' });
+});
+
+test('an answer never decides which server is asked', () => {
+  const wrong = (url) => findProblems(one(text('a'), { name: 'c', type: 'choice', optionsFrom: { url } })).length > 0;
+  for (const url of ['https://{a}/x', 'https://x.{a}', 'https://x.org:{a}/', '//evil.org/x', '\\\\evil', 'javascript:1', 'file:///etc', '{a}/x', '', 3, undefined, 'https://x.org/{b}']) assert.ok(wrong(url), String(url));
+  for (const url of ['https://x.org/{a}', 'http://10.0.2.2:4000/x?y={a}', 'https://x.org?{a}', 'cities?c={a}', '/cities/{a}']) assert.ok(!wrong(url), url);
+  const form = createForm(one(text('a'), { name: 'c', type: 'choice', optionsFrom: { url: 'https://x.org/{a}/list' } }));
+  const urlFor = (value) => { form.set('a', value); return form.optionsUrl('c'); };
+  assert.equal(urlFor('b/../c?d#ü'), 'https://x.org/b%2F..%2Fc%3Fd%23%C3%BC/list');
+  assert.equal(urlFor('..'), undefined);
+  assert.equal(urlFor(' . '), undefined);
+  assert.equal(urlFor('\ud800'), undefined);
+  assert.ok(findProblems(one({ name: 'c', type: 'choice', options: ['a'], optionsFrom: { url: 'https://x.org' } })).length);
+  assert.match(findProblems(one({ name: 'a', type: 'choice', optionsFrom: { url: '/{b}' } }, { name: 'b', type: 'choice', optionsFrom: { url: '/{a}' } }))[0].message, /depends on itself/);
+});
+
+test('a server compares with the options too, or says that it could not', async () => {
+  const answers = { country: 'de', city: 'paris' };
+  assert.deepEqual(checkAnswers(cities, answers), { answers, errors: [], unchecked: ['city'] });
+  const asked = [];
+  const loadOptions = async ({ url }) => { asked.push(url); return url.includes('cities') ? list('Berlin') : []; };
+  const checked = await checkAnswersWithOptions(cities, answers, { loadOptions });
+  assert.deepEqual([checked.errors.map(({ at }) => at), checked.unchecked, asked], [['city'], [], ['https://x.org/cities?c=de']]);
+  assert.deepEqual((await checkAnswersWithOptions(cities, { country: 'de', city: 'berlin' }, { loadOptions })).errors, []);
+  // Nobody can have chosen a city without a country.
+  assert.deepEqual(checkAnswers(cities, { city: 'berlin' }).errors.map(({ at }) => at), ['city']);
+  await assert.rejects(checkAnswersWithOptions(cities, answers, { loadOptions: async () => { throw new Error('down'); } }), /down/);
+  await assert.rejects(checkAnswersWithOptions(cities, answers, { loadOptions: async () => null }), /no list/);
+  // Made-up answers do not make a server ask another one endlessly.
+  const rows = { pages: [{ fields: [{ name: 'rows', type: 'list', fields: [text('a'), { name: 'c', type: 'choice', optionsFrom: { url: 'https://x.org/{a}' } }] }] }] };
+  let count = 0;
+  const flood = await checkAnswersWithOptions(rows, { rows: Array.from({ length: 200 }, (_, index) => ({ a: `n${index}`, c: 'x' })) }, { loadOptions: async () => { count++; return ['x']; } });
+  assert.deepEqual([count, flood.unchecked.length, flood.unchecked[0]], [50, 150, 'rows[50].c']);
+});

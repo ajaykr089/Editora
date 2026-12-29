@@ -1,15 +1,17 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Keyboard, ScrollView, Text, useColorScheme, View, type ViewHandle } from 'react-native';
-import { format } from './calendar';
 import { Context, type FieldRenderProps, type FormContext, type FormLabels, type Typing } from './context';
-import { dateOf, parseDay, parseTime, today } from './day';
-import { createForm, defaultLabels, type EngineOptions, type FormEngine } from './engine';
+import { today } from './day';
+import { named, type FormDevice, type PickedFile } from './device';
+import { createForm, defaultLabels, type EngineOptions, type FormEngine, type LoadOptions } from './engine';
 import { FieldView } from './fields';
-import { pointOf, writeNumber } from './numbers';
+import { MOST_FILES } from './files';
+import { useOptions } from './loading';
 import { bold, Button, words } from './parts';
 import { Summary } from './Summary';
+import { ANSWER_LABELS, writerFor } from './text';
 import { createLook, type FormTheme } from './theme';
-import type { Answers, CheckLabels, FieldError, FormDefinition } from './types';
+import type { Answers, CheckLabels, FieldError, FileAnswer, FormDefinition } from './types';
 
 export type SubmitResult = void | { errors?: Record<string, string> };
 
@@ -23,7 +25,7 @@ export interface FormProps {
   labels?: Partial<FormLabels & CheckLabels>;
   theme?: FormTheme;
   colorScheme?: 'light' | 'dark';
-  /** Such as `de-DE`. Decides how numbers, dates and times are read and written. */
+  /** Such as `de-DE`. Decides how numbers, dates and times are read and written, and which texts are taken of a form in several languages. Default: as the phone. */
   locale?: string;
   /** Another calendar for dates, by its name in `Intl`, such as `persian`. Answers stay `YYYY-MM-DD`. */
   calendar?: string;
@@ -31,6 +33,10 @@ export interface FormProps {
   layout?: 'pages' | 'scroll';
   /** Shows all answers before they are sent. */
   summary?: boolean;
+  /** The camera, files, signatures and more, for fields that need them. See `expoDevice`. */
+  device?: FormDevice;
+  /** Gets options for `optionsFrom`, for instance with a token, or from what the app has stored. Default: fetches them. */
+  loadOptions?: LoadOptions;
   /** The page to begin with, counted from 0. */
   startPage?: number;
   /** `'summary'` when that is shown. */
@@ -46,17 +52,30 @@ export interface FormHandle {
   engine: FormEngine;
   /** `true` when there was no error and the answers were sent. */
   submit(): Promise<boolean>;
+  /** Adds photos or files from elsewhere to a field, by its name or a place such as `parts[0].photos`. */
+  addFiles(place: string, files: PickedFile[]): Promise<void>;
   focus(id: string): void;
   /** Goes to the page before. `false` on the first one: for the back button of Android. */
   back(): boolean;
 }
 
-const LABELS: FormLabels = {
-  submit: 'Send', yes: 'Yes', no: 'No', add: 'Add', remove: 'Remove', notSent: 'This could not be sent. Please try again.', mustAnswer: 'required', row: (list, number) => `${list} ${number}`,
-  next: 'Next', back: 'Back', review: 'Check answers', summary: 'Your answers', change: 'Change', page: (number, count) => `Page ${number} of ${count}`, unanswered: 'No answer',
-  choose: 'Choose', search: 'Search', nothingFound: 'Nothing found', done: 'Done', clear: 'Clear', close: 'Close', rated: (value, highest) => `${value} of ${highest}`,
+export const LABELS: FormLabels = {
+  ...ANSWER_LABELS,
+  submit: 'Send', add: 'Add', remove: 'Remove', notSent: 'This could not be sent. Please try again.', mustAnswer: 'required',
+  next: 'Next', back: 'Back', review: 'Check answers', summary: 'Your answers', change: 'Change', page: (number, count) => `Page ${number} of ${count}`,
+  choose: 'Choose', search: 'Search', nothingFound: 'Nothing found', loadingOptions: 'Loading…', optionsFailed: 'The options could not be loaded.', tryAgain: 'Try again', answerFirst: (name) => `Please answer “${name}” first.`, done: 'Done', clear: 'Clear', close: 'Close',
   previousMonth: 'Previous month', nextMonth: 'Next month', chooseYear: 'Choose a year', hour: 'Hour', minute: 'Minute',
+  takePhoto: 'Take a photo', choosePhotos: 'Choose photos', chooseFiles: 'Choose files', noPreview: 'No preview',
+  locate: 'Use my location', locating: 'Looking for your location…', locateAgain: 'Locate again',
+  scan: 'Scan a code', scanHint: 'Point the camera at the code',
+  noAccess: 'The app may not use this. You can allow it in the settings.', openSettings: 'Open settings', failed: 'That did not work. Please try again.', notHere: 'This cannot be filled in with this version of the app.',
 };
+
+/** What a `DraftForm` adds: it copies files, and remembers where a photo belongs in case Android closes the app meanwhile. */
+export interface KeepingDevice extends FormDevice {
+  keep?(file: FileAnswer): Promise<FileAnswer>;
+  asking?(place: string | undefined): void;
+}
 
 /** How many fields are drawn at first, and with each frame after. */
 const FIRST = 12;
@@ -64,31 +83,29 @@ const MORE = 8;
 /** Room between a field and the keyboard. */
 const AIR = 16;
 
+export const phoneLanguage = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return undefined; } };
+
 /** The engine of a form. Stays the same while the form says the same, also if the object is made anew with each drawing. */
-export function useFormEngine(form: FormDefinition, { language, ...options }: EngineOptions & { /** Another one makes the texts of errors anew. */ language?: string } = {}): FormEngine {
-  const kept = useRef<{ form: FormDefinition; language?: string; text: string; engine: FormEngine } | null>(null);
-  if (kept.current?.form !== form || kept.current.language !== language) {
+export function useFormEngine(form: FormDefinition, { about = '', ...options }: EngineOptions & { /** Another one makes the texts of errors anew. */ about?: string } = {}): FormEngine {
+  const kept = useRef<{ form: FormDefinition; key: string; text: string; engine: FormEngine } | null>(null);
+  const key = `${options.language} ${about}`;
+  if (kept.current?.form !== form || kept.current.key !== key) {
     const text = JSON.stringify(form);
-    if (kept.current?.text === text && kept.current.language === language) kept.current.form = form;
-    else kept.current = { form, language, text, engine: createForm(form, kept.current ? { ...options, answers: kept.current.engine.draft(), tolerant: true } : options) };
+    if (kept.current?.text === text && kept.current.key === key) kept.current.form = form;
+    else kept.current = { form, key, text, engine: createForm(form, kept.current ? { ...options, answers: kept.current.engine.draft(), tolerant: true } : options) };
   }
   return kept.current!.engine;
 }
 
-export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answers, onChange, onSubmit, labels: given, theme, colorScheme, locale, calendar, layout = 'pages', summary = false, startPage = 0, onPage, renderField, bottomInset = 0, testID = 'form' }, ref) {
-  const write = useMemo(() => {
-    const point = pointOf(locale);
-    const day = (value: string) => { const read = parseDay(value); return read ? format(dateOf(read), locale, { calendar, day: 'numeric', month: 'long', year: 'numeric' }) : value; };
-    const time = (value: string) => { const read = parseTime(value); return read ? format(dateOf({ year: 2023, month: 1, day: 1 }, ...read), locale, { hour: 'numeric', minute: '2-digit' }) : value; };
-    return { point, write: (value: unknown) => writeNumber(value, point), writeDay: day, writeTime: time };
-  }, [locale, calendar]);
+export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answers, onChange, onSubmit, labels: given, theme, colorScheme, locale, calendar, layout = 'pages', summary = false, device, loadOptions, startPage = 0, onPage, renderField, bottomInset = 0, testID = 'form' }, ref) {
+  const write = useMemo(() => writerFor(locale, calendar), [locale, calendar]);
   const when = (label: 'earliest' | 'latest') => (value: string) => (given?.[label] ?? defaultLabels[label])(value.includes(':') ? write.writeTime(value) : write.writeDay(value));
-  const engine = useFormEngine(form, { answers, tolerant: true, language: `${locale} ${calendar} ${JSON.stringify(given)}`, labels: { ...given, earliest: when('earliest'), latest: when('latest') } });
+  const engine = useFormEngine(form, { answers, tolerant: true, language: locale ?? phoneLanguage(), about: `${calendar} ${JSON.stringify(given)}`, labels: { ...given, earliest: when('earliest'), latest: when('latest') } });
   const system = useColorScheme();
   const dark = (colorScheme ?? system) === 'dark';
   const look = useMemo(() => createLook(dark, theme), [dark, JSON.stringify(theme)]);
-  const now = useRef({ onChange, onSubmit, renderField, onPage });
-  now.current = { onChange, onSubmit, renderField, onPage };
+  const now = useRef({ onChange, onSubmit, renderField, onPage, device, loadOptions });
+  now.current = { onChange, onSubmit, renderField, onPage, device, loadOptions };
   const [, draw] = useReducer((count: number) => count + 1, 0);
   const [drawn, setDrawn] = useState(FIRST);
   const [sending, setSending] = useState(false);
@@ -100,6 +117,9 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
   const [covered, setCovered] = useState(0);
   const [held, setHeld] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Photos that are being copied. Until then the form cannot be sent, as they would be missing. */
+  const [copying, setCopying] = useState(0);
+  const copies = useRef(new Set<Promise<void>>()).current;
 
   const scroller = useRef<ScrollView | null>(null);
   const offset = useRef(0);
@@ -113,6 +133,8 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
 
   useEffect(() => engine.watchPages(draw), [engine]);
   useEffect(() => engine.watchAnswers(() => now.current.onChange?.(engine.answers())), [engine]);
+
+  const load = useOptions(engine, () => now.current.loadOptions);
 
   /** Brings a field between the top and the keyboard. */
   const reveal = useCallback((id: string | null, animated = true) => {
@@ -174,6 +196,24 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
     return found.filter((id) => inputs.has(id));
   }, [engine, inputs]);
 
+  const addFiles = useCallback((id: string, files: PickedFile[]) => {
+    const work = (async () => {
+      for (const file of files) {
+        const kept = await (now.current.device as KeepingDevice | undefined)?.keep?.(named(file)) ?? named(file);
+        // The row of a list can be gone by now.
+        if (!engine.has(id)) return;
+        const { field, value } = engine.state(id);
+        if (field.type !== 'photo' && field.type !== 'file') return;
+        const before = (value as FileAnswer[] | undefined) ?? [];
+        if (before.length < (field.max ?? MOST_FILES)) engine.set(id, [...before, kept]);
+      }
+      if (engine.has(id)) engine.leave(id);
+    })();
+    copies.add(work);
+    setCopying((count) => count + 1);
+    return work.finally(() => { copies.delete(work); setCopying((count) => count - 1); });
+  }, [engine, copies]);
+
   const context = useMemo<FormContext>(() => ({
     engine, look, ...write, locale, calendar, bottomInset, today,
     labels: { ...LABELS, ...given },
@@ -188,10 +228,27 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
       else Keyboard.dismiss();
     },
     hold: setHeld,
+    device: () => now.current.device ?? {},
+    reload: (id) => {
+      const url = engine.optionsUrl(id);
+      if (url === undefined) return;
+      engine.setOptions(id, url, null);
+      load();
+    },
+    fetchFiles: async (id, get) => {
+      const device = now.current.device as KeepingDevice | undefined;
+      device?.asking?.(engine.placeOf(id));
+      try {
+        const found = await get();
+        if (found?.length) await addFiles(id, found);
+      } finally {
+        device?.asking?.(undefined);
+      }
+    },
     place: (id, view) => { if (view) views.set(id, view as ViewHandle); else views.delete(id); },
     renderField: renderField && ((props) => now.current.renderField?.(props)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [engine, look, write, locale, calendar, bottomInset, inputs, views, reveal, typed, !!renderField, JSON.stringify(given)]);
+  }), [engine, look, write, locale, calendar, bottomInset, inputs, views, reveal, typed, addFiles, load, !!renderField, JSON.stringify(given)]);
 
   const showFirst = (id: string, message: string) => {
     const typing = inputs.get(id);
@@ -273,7 +330,21 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
       setSending(false);
     }
   };
-  useImperativeHandle(ref, () => ({ engine, submit, focus: (id) => inputs.get(id)?.focus(), back }));
+  const latest = useRef(submit);
+  latest.current = submit;
+  useImperativeHandle(ref, () => ({
+    engine, back,
+    submit: async () => {
+      if (copies.size) await Promise.all([...copies].map((work) => work.catch(() => {})));
+      return latest.current();
+    },
+    focus: (id) => inputs.get(id)?.focus(),
+    addFiles: async (place, files) => {
+      const id = engine.idAt(place);
+      if (id === undefined) throw new Error(`There is no field "${place}" in this form.`);
+      await addFiles(id, files);
+    },
+  }));
 
   let left = drawn;
   return (
@@ -299,7 +370,7 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
         onScroll={({ nativeEvent }) => { offset.current = nativeEvent.contentOffset.y; }}
         onContentSizeChange={() => reveal(current.current, false)}
       >
-        {form.title && (page === steps[0]) ? <Text key="title" accessibilityRole="header" style={bold(look, { color: look.colors.text, fontSize: look.fontSize + 10, paddingBottom: 14 })}>{form.title}</Text> : null}
+        {engine.form.title && (page === steps[0]) ? <Text key="title" accessibilityRole="header" style={bold(look, { color: look.colors.text, fontSize: look.fontSize + 10, paddingBottom: 14 })}>{engine.form.title}</Text> : null}
         {page === 'summary' ? <Text key="summary" accessibilityRole="header" style={bold(look, { color: look.colors.text, fontSize: look.fontSize + 6, paddingBottom: 14 })}>{context.labels.summary}</Text> : null}
         {page === 'summary' ? <Summary key="answers" onChange={(index) => { setChanging(true); go(index); }} /> : null}
         {shown.flatMap((index) => {
@@ -315,9 +386,9 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
           <View key="buttons" style={{ gap: 8, paddingTop: 4 }}>
             {failed ? <Text testID={`${testID}-failed`} accessibilityLiveRegion="polite" style={words(look, { color: look.colors.dangerText })}>{context.labels.notSent}</Text> : null}
             {page !== 'summary' && !together && (changing || place < steps.length - 1)
-              ? <Button look={look} main testID={`${testID}-next`} label={changing ? context.labels.review : context.labels.next} onPress={forth} />
-              : page !== 'summary' && summary ? <Button look={look} main testID={`${testID}-review`} label={context.labels.review} onPress={forth} />
-              : onSubmit ? <Button look={look} main busy={sending} testID={`${testID}-submit`} label={context.labels.submit} onPress={forth} /> : null}
+              ? <Button look={look} main busy={copying > 0} testID={`${testID}-next`} label={changing ? context.labels.review : context.labels.next} onPress={forth} />
+              : page !== 'summary' && summary ? <Button look={look} main busy={copying > 0} testID={`${testID}-review`} label={context.labels.review} onPress={forth} />
+              : onSubmit ? <Button look={look} main busy={sending || copying > 0} testID={`${testID}-submit`} label={context.labels.submit} onPress={forth} /> : null}
             {page === 'summary' || (!together && place > 0) ? <Button look={look} disabled={sending} testID={`${testID}-back`} label={context.labels.back} onPress={() => void back()} /> : null}
           </View>
         )}

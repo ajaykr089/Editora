@@ -2,6 +2,11 @@
 // Not published: an app type-checks against its own copy.
 declare function requestAnimationFrame(run: () => void): number;
 declare function cancelAnimationFrame(request: number): void;
+declare function setTimeout(run: () => void, time: number): number;
+declare function clearTimeout(timer: number | undefined): void;
+interface AbortSignal { readonly aborted: boolean }
+declare class AbortController { readonly signal: AbortSignal; abort(): void }
+declare function fetch(url: string, options?: object): Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 declare const console: { warn(...words: unknown[]): void };
 
 declare module 'react-native' {
@@ -31,6 +36,8 @@ declare module 'react-native' {
   };
   export const AccessibilityInfo: { announceForAccessibility?(text: string): void };
   export const I18nManager: { isRTL: boolean };
+  export const Linking: { openSettings(): Promise<void> };
+  export const StyleSheet: { absoluteFill: object };
   export const Platform: { OS: string };
   export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;
 }

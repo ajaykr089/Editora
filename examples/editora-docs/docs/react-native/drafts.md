@@ -277,6 +277,8 @@ function Waiting() {
 | `group` | Jobs of a group are sent one after the other. One that `failed` does not hold up the rest. |
 | `files` | See [Files](#files). |
 
+A job in `jobs` has `id`, `type`, `payload`, `state`, `progress`, `attempts`, `error`, and `files` with the addresses of its files now, for instance to show a photo that waits.
+
 `outbox` also has `retry()` for all that failed, `remove(id)`, `clear()`, `pause()` and `resume()`, `getState()`, `subscribe(listener)` and `close()`. After `flush()` everything was tried once, which is what a background task needs:
 
 ```ts

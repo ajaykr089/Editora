@@ -206,6 +206,7 @@ test('files are copied, found again under a new address, and removed', async () 
   const make = (online) => createOutbox({ storage, files, network: (listener) => listener(online), handlers: { up: async (_payload, context) => (seen = context.files) } });
   const first = make(false);
   await first.add('up', null, { files: ['/cache/1.jpg', '/cache/2.jpg'] });
+  assert.deepEqual(first.getState().jobs[0].files, [`${home}/1.jpg`, `${home}/2.jpg`]);
   await assert.rejects(first.add('up', null, { files: ['/cache/3.jpg', 'gone'] }), /No such file/);
   assert.deepEqual(Array.from(kept), ['1.jpg', '2.jpg']);
   first.close();
