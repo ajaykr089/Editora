@@ -12,7 +12,7 @@
  *   a browser draws them to a canvas.
  */
 
-import { deflate } from './compress.js';
+import type { Deflate } from './compress.js';
 import type { Canvas } from './render.js';
 import { binary, Hex, name, type PdfDict, type PdfFile, type Ref } from './serialize.js';
 
@@ -44,7 +44,7 @@ export interface PdfImage {
   orientation: number;
   /** Its colours are for print; PDF/A would need a profile for them. */
   cmyk?: boolean;
-  write(file: PdfFile, compress: boolean): Promise<Ref>;
+  write(file: PdfFile, deflate?: Deflate): Promise<Ref>;
   /** Vector images: draw it on the page, instead of writing it as an image. */
   draw?(canvas: Canvas, x: number, top: number, width: number, height: number): void;
 }
@@ -366,10 +366,10 @@ export function pixelImage(width: number, height: number, { color, alpha, palett
     width: width * 0.75,
     height: height * 0.75,
     orientation: 1,
-    async write(file, compress) {
+    async write(file, deflate) {
       const pack = async (data: Uint8Array): Promise<[PdfDict, string]> => {
         const raw = binary(data);
-        const packed = compress ? await deflate(raw) : null;
+        const packed = (await deflate?.(raw)) ?? null;
         return packed === null ? [{}, raw] : [{ Filter: name('FlateDecode') }, packed];
       };
       let smask: Ref | undefined;

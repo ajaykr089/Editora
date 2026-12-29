@@ -6,7 +6,7 @@
  * from 0; CFF (OpenType .otf) fonts are embedded whole.
  */
 
-import { deflate } from './compress.js';
+import type { Deflate } from './compress.js';
 import type { FontFace, Synthetic } from './fonts.js';
 import type { Cluster } from './shape.js';
 import { md5 } from './md5.js';
@@ -187,7 +187,7 @@ export class EmbeddedFace implements FontFace {
     });
   }
 
-  async write(file: PdfFile, compress: boolean): Promise<Ref> {
+  async write(file: PdfFile, deflate?: Deflate): Promise<Ref> {
     const { font } = this;
     let program: Uint8Array;
     let widths: Array<[number, number]>;
@@ -216,7 +216,7 @@ export class EmbeddedFace implements FontFace {
     const fontName = `${prefix}${this.baseName}`;
 
     const programData = binary(program);
-    const packed = compress ? await deflate(programData) : null;
+    const packed = (await deflate?.(programData)) ?? null;
     const fileDict = font.cff ? { Subtype: name('OpenType') } : { Length1: program.length };
     const fontFile = file.addStream(packed === null ? fileDict : { ...fileDict, Filter: name('FlateDecode') }, packed ?? programData);
 
@@ -255,7 +255,7 @@ export class EmbeddedFace implements FontFace {
     });
 
     const cmap = toUnicode(this.unicode);
-    const cmapPacked = compress ? await deflate(cmap) : null;
+    const cmapPacked = (await deflate?.(cmap)) ?? null;
     const toUnicodeRef = file.addStream(cmapPacked === null ? {} : { Filter: name('FlateDecode') }, cmapPacked ?? cmap);
     return file.add({
       Type: name('Font'),

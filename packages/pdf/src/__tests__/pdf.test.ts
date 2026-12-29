@@ -85,6 +85,27 @@ describe('file structure', () => {
     expect(parsePdf(packed.data).pages[0].text).toBe(parsePdf(plain.data).pages[0].text);
   });
 
+  it('compresses with its own compressor when the bytes have to be the same everywhere', async () => {
+    const pixels = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20"><filter id="f"><feTurbulence baseFrequency=".1"/></filter><rect width="60" height="20" filter="url(#f)"/></svg>').toString('base64');
+    const input = doc(h(1, 'Title'), p(t(LOREM.repeat(10))), p({ type: 'image', alt: 'Noise', src: `data:image/svg+xml;base64,${pixels}` }));
+    const plain = await writePdf(input, { compress: false });
+    const usual = await writePdf(input);
+    // Not one part goes through the compressor of the browser.
+    vi.stubGlobal('CompressionStream', class { constructor() { throw new Error('not this one'); } });
+    try {
+      let pauses = 0;
+      const stable = await writePdf(input, { compress: 'stable', pause: () => void (pauses += 1) });
+      expect(pauses).toBeGreaterThan(0);
+      expect(Buffer.from(stable.data).equals(Buffer.from((await writePdf(input, { compress: 'stable' })).data))).toBe(true);
+      expect(Buffer.from(stable.data).toString('latin1')).toContain('/Type /ObjStm');
+      expect(stable.data.length).toBeLessThan(plain.data.length);
+      expect(stable.data.length).toBeLessThan(usual.data.length * 1.02);
+      expect(parsePdf(stable.data).pages[0].text).toBe(parsePdf(plain.data).pages[0].text);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('writes uncompressed streams where CompressionStream is missing', async () => {
     const original = globalThis.CompressionStream;
     // @ts-expect-error simulating an old browser

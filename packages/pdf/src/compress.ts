@@ -1,5 +1,16 @@
 import { binary, toBytes } from './serialize.js';
 
+/** Compresses a binary string for a `/FlateDecode` stream; null when there is no compressor. */
+export type Deflate = (data: string) => Promise<string | null>;
+
+/** The compressor for the `compress` option; undefined for none. */
+export async function compressor(option: boolean | 'stable' = true, pause?: () => void | Promise<void>): Promise<Deflate | undefined> {
+  if (!option) return undefined;
+  if (option !== 'stable') return deflate;
+  const { pack } = await import('./deflate.js');
+  return async (data) => binary(await pack(toBytes(data), pause));
+}
+
 /**
  * Flate-compress a binary string for a `/FlateDecode` stream. PDF Flate data is
  * zlib-wrapped (RFC 1950), which is CompressionStream's 'deflate' format (not

@@ -368,7 +368,7 @@ npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Int
 The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or `--from`. Inputs other than `ast`
 need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`. Local images are read
 relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
-`--strict` exits with code 1 when anything was lost. `--help` lists every option.
+`--strict` exits with code 1 when anything was lost. `--stable --no-system-fonts` writes the same bytes on every computer. `--help` lists every option.
 
 ## Options
 
@@ -390,8 +390,8 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `pdfa` | `false` | Write PDF/A-2a, for archives (see [Archive files](#archive-files-pdfa)) |
 | `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
-| `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: false` for the same bytes in all of them |
-| `compress` | `true` | `false` writes readable content streams, for debugging |
+| `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: 'stable'` for the same bytes in all of them and in Node |
+| `compress` | `true` | `'stable'` uses a compressor of our own, which gives the same bytes in every browser and in Node, but takes longer. `false` writes readable content streams, for debugging |
 
 ## See also
 

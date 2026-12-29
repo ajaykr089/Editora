@@ -40,6 +40,8 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
   --footnotes <page|end>    footnotes at the bottom of their page (default) or at the end
   --hyphenate <language>    break long words, with the hyphenation.<language> package (en-us, de, fr...)
   --pdfa                    write PDF/A-2a, for archives (needs --font-file)
+  --stable                  compress to the same bytes everywhere, but slower (with --no-system-fonts, as
+                            the fonts of a computer differ)
   --strict                  exit with code 1 when anything could not be carried over
   --quiet                   do not print warnings
   --help                    show this help`;
@@ -140,6 +142,7 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === '--footnotes') options.footnotes = next();
   else if (arg === '--hyphenate') hyphenate = next();
   else if (arg === '--pdfa') options.pdfa = true;
+  else if (arg === '--stable') options.compress = 'stable';
   else if (arg === '--strict') strict = true;
   else if (arg === '--quiet') quiet = true;
   else if (arg.startsWith('-')) {

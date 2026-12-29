@@ -6,6 +6,7 @@
  * are marked as artifacts, which screen readers skip.
  */
 
+import type { Deflate } from './compress.js';
 import type { FontFace } from './fonts.js';
 import { orientationMatrix, type PdfImage } from './image.js';
 import { name, num, serialize, type Name, type PdfDict, type PdfFile, type Ref } from './serialize.js';
@@ -76,7 +77,7 @@ export class FontResources {
   }
 
   /** Write the forms. They use the resources of the pages, so each may use the others. */
-  async writeForms(file: PdfFile, resources: Ref, deflate?: (data: string) => Promise<string | null>): Promise<PdfDict> {
+  async writeForms(file: PdfFile, resources: Ref, deflate?: Deflate): Promise<PdfDict> {
     const dict: PdfDict = {};
     for (const form of this.forms.values()) {
       const { box, content } = form;

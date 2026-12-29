@@ -13,6 +13,7 @@ const budgets = {
   'dist/svg-html.js': 12_200,
   'dist/woff.js': 4_500,
   'dist/icc.js': 1_600,
+  'dist/deflate.js': 3_000,
   // Only for WOFF2 fonts, in browsers that cannot unpack them. Nearly all of it is the word list of the format.
   'dist/brotli.js': 57_000,
 };

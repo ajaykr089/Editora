@@ -50,8 +50,10 @@ content out itself, as text.
   them: `#getting-started` for "Getting started!", `#notes-1` for a second "Notes").
 - Headers and footers with page numbers.
 - The same input gives the same bytes on every run, unless you pass `date`. Layout, text and tags are also the same in
-  every browser and in Node, but browsers compress a little differently; pass `compress: false` when files made in
-  different browsers must match byte for byte.
+  every browser and in Node, but browsers compress a little differently; pass `compress: 'stable'` when files made in
+  different places must match byte for byte (for signatures, caches or tests). It uses a compressor of our own (2.7 kB,
+  loaded only then), which packs as small as the usual one but takes two to five times as long. Pictures that only the
+  browser can read (WebP, GIF, AVIF, BMP) still depend on it.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
@@ -313,7 +315,7 @@ too long.
 | `header`, `footer`, `pageNumbers` | | See Headers and footers |
 | `bookmarks` | `true` | Bookmarks from the headings |
 | `pause` | none | Called between blocks and pages. Return a promise to let the page draw during a long document |
-| `compress` | `true` | `false` writes readable content streams, for debugging or for identical bytes in every browser |
+| `compress` | `true` | `'stable'` gives the same bytes in every browser and in Node; `false` writes readable content streams, for debugging |
 
 ## CLI
 
@@ -327,7 +329,7 @@ The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or 
 need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`; the
 file's page size, margins, header and footer are used unless you pass your own. Local images are read
 relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
-`--strict` exits with code 1 when anything was lost. `--help` lists every option.
+`--strict` exits with code 1 when anything was lost. `--stable --no-system-fonts` writes the same bytes on every computer. `--help` lists every option.
 
 ## In a React Native app
 

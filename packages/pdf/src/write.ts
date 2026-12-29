@@ -2,7 +2,7 @@
 
 import { inlineText, type Block, type Doc, type Inline, type Link } from './ast.js';
 import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
-import { deflate } from './compress.js';
+import { compressor } from './compress.js';
 import { firstDirection } from './bidi.js';
 import { FontSet, loadShaper, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
 import { hyphenator, type Hyphenation } from './hyphenate.js';
@@ -53,10 +53,11 @@ export interface PdfOptions extends ImageOptions {
   /** Stored as the creation date. Left out by default, so the same document gives the same bytes on every run. */
   date?: Date;
   /**
-   * Compress page content (default true). Turn off to read the content streams while debugging, or for the same bytes
-   * in every browser: each has its own compressor, so compressed files differ between them.
+   * Compress the file (default true). Each browser has its own compressor, so compressed files differ a little between
+   * them: `'stable'` uses one of our own, which gives the same bytes in every browser and in Node, and takes longer.
+   * `false` leaves the content streams readable, for debugging.
    */
-  compress?: boolean;
+  compress?: boolean | 'stable';
   /**
    * Text at the top or bottom of every page, in the margin: a string, a function of the page number, or text for the
    * left, centre and right. `{page}` and `{pages}` are replaced by the page number and the page count.
@@ -423,7 +424,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const pageTree = file.alloc();
   const resources = file.alloc();
   const fontResources = new FontResources();
-  const compress = options.compress !== false;
+  const deflate = await compressor(options.compress, options.pause);
   const pageRefs = pages.map(() => file.alloc());
   const canvases: Canvas[] = [];
 
@@ -455,7 +456,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   for (const [index, canvas] of canvases.entries()) {
     if (options.pause) await options.pause();
     const content = canvas.content();
-    const packed = compress ? await deflate(content) : null;
+    const packed = (await deflate?.(content)) ?? null;
     const contents = packed === null ? file.addStream({}, content) : file.addStream({ Filter: name('FlateDecode') }, packed);
     const annots: Ref[] = [];
     for (const link of canvas.links) {
@@ -498,10 +499,10 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   }
 
   const fontDict: PdfDict = {};
-  for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, compress);
+  for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, deflate);
   const xobjects: PdfDict = {};
-  for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, compress);
-  Object.assign(xobjects, await fontResources.writeForms(file, resources, compress ? deflate : undefined));
+  for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, deflate);
+  Object.assign(xobjects, await fontResources.writeForms(file, resources, deflate));
   const hasImages = Object.keys(xobjects).length > 0;
   file.set(resources, {
     Font: fontDict,
@@ -537,7 +538,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     if (!pdfa) report.warn(`The file is not PDF/A: ${obstacles.join('; ')}`);
     else {
       const profile = (await import('./icc.js')).srgbProfile();
-      const packed = compress ? await deflate(profile) : null;
+      const packed = (await deflate?.(profile)) ?? null;
       const srgb = 'sRGB IEC61966-2.1';
       intent = file.add({
         Type: name('OutputIntent'),
@@ -581,5 +582,5 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping: its letters may not join or combine correctly. ${options.fonts?.shaper ? 'The font has no rules for them; pass one that does' : 'Pass the harfbuzzjs package as fonts.shaper'}`);
   }
   if (options.pause) await options.pause();
-  return { data: await file.build(catalog, info, compress ? deflate : undefined), pageCount: pageRefs.length, pdfua, pdfa, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
+  return { data: await file.build(catalog, info, deflate), pageCount: pageRefs.length, pdfua, pdfa, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
 }

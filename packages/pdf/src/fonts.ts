@@ -8,7 +8,7 @@
  */
 
 import { isMirrored, reversed } from './bidi.js';
-import { deflate } from './compress.js';
+import type { Deflate } from './compress.js';
 import { EmbeddedFace, loadFont, toUnicode, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
@@ -52,7 +52,7 @@ export interface FontFace {
   /** The operators that show shaped text. Embedded fonts only. */
   show?(clusters: Cluster[], size: number): string;
   /** Write the font's objects. Called once, after all pages are drawn, so a face can keep only what was used. */
-  write(file: PdfFile, compress: boolean): Promise<Ref>;
+  write(file: PdfFile, deflate?: Deflate): Promise<Ref>;
 }
 
 /** Font files for one family. Missing bold and italic files are drawn from the regular one. */
@@ -225,9 +225,9 @@ export class SymbolFace implements FontFace {
     return Array.from(text, (char) => String.fromCharCode(...(SYMBOL.has(char) ? [SYMBOL.get(char)![0]] : []))).join('');
   }
 
-  async write(file: PdfFile, compress: boolean): Promise<Ref> {
+  async write(file: PdfFile, deflate?: Deflate): Promise<Ref> {
     const cmap = toUnicode(new Map(Array.from(SYMBOL, ([char, [code]]) => [code, char])), 2);
-    const packed = compress ? await deflate(cmap) : null;
+    const packed = (await deflate?.(cmap)) ?? null;
     const unicode = file.addStream(packed === null ? {} : { Filter: name('FlateDecode') }, packed ?? cmap);
     // Its own encoding: the codes in the table are the font's.
     return file.add({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name('Symbol'), ToUnicode: unicode });
@@ -262,8 +262,8 @@ class SyntheticFace implements FontFace {
     return this.base.show!(clusters, size);
   }
 
-  write(file: PdfFile, compress: boolean): Promise<Ref> {
-    return this.base.write(file, compress);
+  write(file: PdfFile, deflate?: Deflate): Promise<Ref> {
+    return this.base.write(file, deflate);
   }
 }
 
