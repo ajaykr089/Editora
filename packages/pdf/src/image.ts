@@ -8,8 +8,9 @@
  *   transparency or interlacing are decoded, and their alpha becomes a soft
  *   mask.
  * - SVG is drawn as vectors (svg.ts).
- * - Other formats (GIF, WebP, BMP, AVIF) go through `rasterizeImage`, which in
- *   a browser draws them to a canvas.
+ * - GIF, BMP and WebP are read here too (bitmap.ts, webp.ts) where there is no
+ *   browser to do it, or where it has to come out the same in all of them.
+ * - AVIF goes through `rasterizeImage`, which in a browser draws it to a canvas.
  */
 
 import type { Deflate } from './compress.js';
@@ -28,9 +29,9 @@ export interface ImageOptions {
    */
   loadImage?: (src: string) => Promise<ImageBytes | undefined>;
   /**
-   * Turn an image PDF cannot hold (GIF, WebP, BMP, AVIF) into PNG or JPEG. Default in browsers: draw it on a canvas.
-   * Elsewhere there is no default, and such images are written as their alt text. SVG is drawn as vectors, and only
-   * comes here when it has parts that cannot be (filters, masks, patterns, HTML).
+   * Turn an image into PNG or JPEG. GIF, WebP and BMP come here first when you pass this (to make photos smaller, say).
+   * The default in browsers draws them on a canvas; elsewhere, and with `compress: 'stable'`, they are read by this
+   * package. AVIF is not: where there is no canvas it needs this, or is written as its alt text. SVG is drawn as vectors, and only comes here when it has parts that cannot be.
    */
   rasterizeImage?: (data: Uint8Array, type: string) => Promise<RasterizedImage | undefined>;
 }
@@ -50,6 +51,17 @@ export interface PdfImage {
 }
 
 export class ImageError extends Error {}
+
+/** Lets a page draw during long work. */
+export type Pause = () => void | Promise<void>;
+
+/** Pixels as red, green, blue and opacity. */
+export interface Raster {
+  width: number;
+  height: number;
+  data: Uint8Array;
+  exif?: Uint8Array;
+}
 
 const MAX_PIXELS = 50_000_000;
 
@@ -140,9 +152,9 @@ export async function canvasRasterize(data: Uint8Array, type: string): Promise<R
 }
 
 /** Read an image file. Throws ImageError for files that cannot be used. */
-export async function readImage(bytes: Uint8Array, size?: { width?: number; height?: number }): Promise<PdfImage> {
+export async function readImage(bytes: Uint8Array, size?: { width?: number; height?: number }, pause?: Pause): Promise<PdfImage> {
   const type = sniff(bytes);
-  const image = type === 'image/jpeg' ? readJpeg(bytes) : type === 'image/png' ? await readPng(bytes) : undefined;
+  const image = type === 'image/jpeg' ? readJpeg(bytes) : type === 'image/png' ? await readPng(bytes) : isBitmap(type) ? await readBitmap(bytes, type, pause) : undefined;
   if (!image) throw new ImageError(`unsupported:${type ?? 'unknown'}`);
   // Rasterized images say what size to show them at (CSS pixels), which may differ from their pixel size.
   if (size?.width && size.height) {
@@ -150,6 +162,101 @@ export async function readImage(bytes: Uint8Array, size?: { width?: number; heig
     image.height = size.height * 0.75;
   }
   return image;
+}
+
+/** Formats that are read to their pixels. */
+export const isBitmap = (type: string | undefined): boolean => type === 'image/gif' || type === 'image/bmp' || type === 'image/webp';
+
+async function readBitmap(bytes: Uint8Array, type?: string, pause?: Pause): Promise<PdfImage> {
+  const room = (width: number, height: number) => {
+    if (width * height > MAX_PIXELS) throw new ImageError('too-large');
+  };
+  let raster: Raster;
+  try {
+    if (type === 'image/webp') raster = await (await import('./webp.js')).readWebp(bytes, room, pause);
+    else {
+      const { readBmp, readGif } = await import('./bitmap.js');
+      raster = (type === 'image/gif' ? readGif : readBmp)(bytes, room);
+    }
+  } catch (error) {
+    // Reading past the end of a file that was cut short.
+    throw error instanceof ImageError ? error : new ImageError('damaged');
+  }
+  const image = rasterImage(raster);
+  if (raster.exif) {
+    // Some programs start it as a JPEG does.
+    const start = String.fromCharCode(...raster.exif.subarray(0, 4)) === 'Exif' ? 6 : 0;
+    image.orientation = exifOrientation(raster.exif, start, raster.exif.length);
+    if (image.orientation >= 5) [image.width, image.height] = [image.height, image.width];
+  }
+  return image;
+}
+
+/** An image of these pixels, in as few parts as they need: grey for greys, and opacity only where there is any. */
+export function rasterImage({ width, height, data }: Raster): PdfImage {
+  const count = width * height;
+  let grey = true;
+  let opaque = true;
+  for (let at = 0; at < data.length; at += 4) {
+    if (data[at + 3] !== 255) opaque = false;
+    // What cannot be seen need not be kept, and packs to nothing.
+    if (!data[at + 3]) data[at] = data[at + 1] = data[at + 2] = 0;
+    if (data[at] !== data[at + 1] || data[at] !== data[at + 2]) grey = false;
+  }
+  const parts = grey ? 1 : 3;
+  const color = new Uint8Array(count * parts);
+  const alpha = opaque ? undefined : new Uint8Array(count);
+  for (let at = 0; at < count; at += 1) {
+    for (let part = 0; part < parts; part += 1) color[at * parts + part] = data[at * 4 + part];
+    if (alpha) alpha[at] = data[at * 4 + 3];
+  }
+  return pixelImage(width, height, { color, alpha });
+}
+
+/** Rows as differences from their neighbours, as PNG has them: each row in whichever of the five ways has the smallest. */
+function predicted(pixels: Uint8Array, stride: number, step: number): Uint8Array {
+  const rows = pixels.length / stride;
+  const out = new Uint8Array(rows * (stride + 1));
+  const tries = [0, 1, 2, 3, 4].map(() => new Uint8Array(stride));
+  const [none, lefts, ups, middles, nearests] = tries;
+  const size = (difference: number) => (difference < 128 ? difference : 256 - difference);
+  for (let row = 0; row < rows; row += 1) {
+    const start = row * stride;
+    const sums = [0, 0, 0, 0, 0];
+    for (let at = 0; at < stride; at += 1) {
+      const value = pixels[start + at];
+      const left = at >= step ? pixels[start + at - step] : 0;
+      const up = row ? pixels[start + at - stride] : 0;
+      const corner = row && at >= step ? pixels[start + at - stride - step] : 0;
+      const a = Math.abs(up - corner);
+      const b = Math.abs(left - corner);
+      const c = Math.abs(left + up - 2 * corner);
+      none[at] = value;
+      lefts[at] = value - left;
+      ups[at] = value - up;
+      middles[at] = value - ((left + up) >> 1);
+      nearests[at] = value - (a <= b && a <= c ? left : b <= c ? up : corner);
+      sums[0] += size(none[at]);
+      sums[1] += size(lefts[at]);
+      sums[2] += size(ups[at]);
+      sums[3] += size(middles[at]);
+      sums[4] += size(nearests[at]);
+    }
+    const kind = sums.indexOf(Math.min(...sums));
+    out[row * (stride + 1)] = kind;
+    out.set(tries[kind], row * (stride + 1) + 1);
+  }
+  return out;
+}
+
+/** Whether these pixels pack better as differences, as photos do and drawings do not: tried on a part of them. */
+async function betterPredicted(pixels: Uint8Array, stride: number, step: number, deflate: Deflate): Promise<boolean> {
+  const rows = pixels.length / stride;
+  const some = Math.min(rows, Math.max(1, Math.ceil(200_000 / stride)));
+  const start = (rows - some) >> 1;
+  const part = pixels.subarray(start * stride, (start + some) * stride);
+  const [plain, differences] = [await deflate(part), await deflate(predicted(part, stride, step))];
+  return plain !== null && differences !== null && differences.length < plain.length;
 }
 
 // ---- JPEG ---------------------------------------------------------------------------
@@ -368,9 +475,11 @@ export function pixelImage(width: number, height: number, { color, alpha, palett
     orientation: 1,
     async write(file, deflate) {
       const pack = async (data: Uint8Array): Promise<[PdfDict, string]> => {
-        const raw = binary(data);
-        const packed = (await deflate?.(raw)) ?? null;
-        return packed === null ? [{}, raw] : [{ Filter: name('FlateDecode') }, packed];
+        const parts = data.length / (width * height);
+        const differences = deflate && !palette && (await betterPredicted(data, width * parts, parts, deflate));
+        const packed = (await deflate?.(differences ? predicted(data, width * parts, parts) : data)) ?? null;
+        if (packed === null) return [{}, binary(data)];
+        return [{ Filter: name('FlateDecode'), DecodeParms: differences ? { Predictor: 15, Colors: parts, BitsPerComponent: 8, Columns: width } : undefined }, packed];
       };
       let smask: Ref | undefined;
       if (alpha) {

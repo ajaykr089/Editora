@@ -96,7 +96,7 @@ export function serialize(value: PdfValue): string {
 /** Bytes to a binary string. */
 export function binary(bytes: Uint8Array): string {
   let out = '';
-  for (let index = 0; index < bytes.length; index += 0x8000) out += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  for (let index = 0; index < bytes.length; index += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(index, index + 0x8000) as unknown as number[]);
   return out;
 }
 

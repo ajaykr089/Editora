@@ -11,8 +11,6 @@ const LONGEST = 258;
 const TRIES = 128;
 const LONG_ENOUGH = 128;
 const NO_NEED = 32;
-/** Three bytes from this far away cost more than they save. */
-const FAR = 4096;
 /** Literals and matches in a block; each block has codes of its own. */
 const TOKENS = 32768;
 const END = 256;
@@ -43,6 +41,11 @@ for (let code = 0, distance = 1; distance <= WINDOW; distance += distance < 257 
   DISTANCE_CODE[distance < 257 ? distance - 1 : 256 + ((distance - 1) >> 7)] = code;
 }
 const distanceCode = (distance: number) => DISTANCE_CODE[distance < 257 ? distance - 1 : 256 + ((distance - 1) >> 7)];
+
+/** Four bytes as a place in a table. Matches of three are not looked for: they save little and hide longer ones. */
+const HASH_BITS = 16;
+const hashOf = (source: Uint8Array, at: number) =>
+  Math.imul(source[at] | (source[at + 1] << 8) | (source[at + 2] << 16) | (source[at + 3] << 24), 0x9e3779b1) >>> (32 - HASH_BITS);
 
 class Bits {
   bytes: Uint8Array;
@@ -238,14 +241,14 @@ export async function pack(source: Uint8Array, pause?: () => void | Promise<void
   out.byte(0x78);
   out.byte(0x9c);
 
-  /** The last place where three bytes with this hash were, and for each place the one before it. */
-  const heads = new Int32Array(WINDOW).fill(-1);
+  /** The last place where four bytes with this hash were, and for each place the one before it. */
+  const heads = new Int32Array(1 << HASH_BITS).fill(-1);
   const before = new Int32Array(WINDOW);
   let hashed = 0;
   /** Take note of every place up to this one. */
   const note = (until: number) => {
-    for (const end = Math.min(until, size - 2); hashed < end; hashed += 1) {
-      const hash = ((source[hashed] << 10) ^ (source[hashed + 1] << 5) ^ source[hashed + 2]) & MASK;
+    for (const end = Math.min(until, size - 3); hashed < end; hashed += 1) {
+      const hash = hashOf(source, hashed);
       before[hashed & MASK] = heads[hash];
       heads[hash] = hashed;
     }
@@ -254,16 +257,16 @@ export async function pack(source: Uint8Array, pause?: () => void | Promise<void
   /** The longest match for what is at `at`, if it is longer than `least`; its distance goes to `found`. */
   const match = (at: number, least: number): number => {
     const most = Math.min(LONGEST, size - at);
-    if (most < 3 || least >= most) return 0;
+    if (most < 4 || least >= most) return 0;
     note(at);
-    let best = Math.max(2, least);
+    let best = Math.max(3, least);
     let result = 0;
-    let place = heads[((source[at] << 10) ^ (source[at + 1] << 5) ^ source[at + 2]) & MASK];
+    let place = heads[hashOf(source, at)];
     for (let tries = TRIES; place >= 0 && at - place <= WINDOW && tries > 0; tries -= 1) {
       if (source[place + best] === source[at + best] && source[place] === source[at] && source[place + 1] === source[at + 1]) {
         let length = 2;
         while (length < most && source[place + length] === source[at + length]) length += 1;
-        if (length > best && (length > 3 || at - place <= FAR)) {
+        if (length > best) {
           best = result = length;
           found = at - place;
           if (length >= LONG_ENOUGH || length === most) break;

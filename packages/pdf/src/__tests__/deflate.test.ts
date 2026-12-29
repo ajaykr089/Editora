@@ -75,6 +75,6 @@ describe('the compressor for stable bytes', () => {
   it('gives these bytes, and no others', async () => {
     const next = random(3);
     const source = make(100000, (index) => (index % 1000 < 500 ? (index * index) % 251 : next() * 20));
-    expect(createHash('sha256').update(await pack(source)).digest('hex')).toMatchInlineSnapshot(`"b1759edbd0e622022b02a9c88f10943a879f3052950abb4b00e8a778e04cdcf6"`);
+    expect(createHash('sha256').update(await pack(source)).digest('hex')).toMatchInlineSnapshot(`"cdc4d02951434adabf42a1cef37e1356a8589dcf5cff20a85c7b1bc5ffe032a4"`);
   });
 });

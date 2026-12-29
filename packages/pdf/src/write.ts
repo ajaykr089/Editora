@@ -1,7 +1,7 @@
 /** The document tree to a PDF file. */
 
 import { inlineText, type Block, type Doc, type Inline, type Link } from './ast.js';
-import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
+import { canvasRasterize, defaultLoader, ImageError, isBitmap, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
 import { compressor } from './compress.js';
 import { firstDirection } from './bidi.js';
 import { FontSet, loadShaper, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
@@ -179,7 +179,11 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
   const images = new Map<string, PdfImage>();
   const problems = new Map<string, string>();
   const load = options.loadImage ?? defaultLoader(options.baseUrl);
-  const rasterize = options.rasterizeImage ?? canvasRasterize;
+  /** The caller's own way first, then the browser's, which is fast but not the same in all of them. */
+  const convert = async (bytes: Uint8Array, type: string | undefined) => {
+    if (!type || (!options.rasterizeImage && options.compress === 'stable' && isBitmap(type))) return undefined;
+    return (options.rasterizeImage ?? canvasRasterize)(bytes, type).catch(() => undefined);
+  };
   const inside = defaultLoader(undefined);
   /** Pictures in an SVG image, which may be SVG images with pictures themselves. */
   const picture = (depth: number) => async (src: string): Promise<PdfImage | undefined> => {
@@ -188,9 +192,9 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
     const bytes = loaded instanceof Uint8Array ? loaded : new Uint8Array(loaded);
     const type = sniff(bytes);
     if (type === 'image/svg+xml') return depth < 4 ? (await import('./svg.js')).readSvg(bytes, fonts, picture(depth + 1)) : undefined;
-    if (!type || type === 'image/png' || type === 'image/jpeg') return readImage(bytes);
-    const raster = await rasterize(bytes, type);
-    return raster && readImage(new Uint8Array(raster instanceof Uint8Array || raster instanceof ArrayBuffer ? raster : raster.data));
+    const raster = type === 'image/png' || type === 'image/jpeg' ? undefined : await convert(bytes, type);
+    if (!raster) return readImage(bytes, undefined, options.pause);
+    return readImage(new Uint8Array(raster instanceof Uint8Array || raster instanceof ArrayBuffer ? raster : raster.data));
   };
   await Promise.all(
     Array.from(collectImages(blocks, new Set())).map(async (src) => {
@@ -218,24 +222,24 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
         }
       }
       if (type && type !== 'image/png' && type !== 'image/jpeg') {
-        const raster = await rasterize(bytes, type).catch(() => undefined);
+        const raster = await convert(bytes, type);
         if (!raster && vector) {
           images.set(src, vector);
           report.warn(`SVG images were drawn without their ${vector.unsupported.map((part) => SVG_PARTS[part] ?? part).join(', ')}`);
           return;
         }
-        if (!raster) {
+        if (!raster && !isBitmap(type)) {
           problems.set(src, `${FORMAT_NAMES[type]} images need rasterizeImage to go into a PDF; their alt text was written instead`);
           return;
         }
         if (raster instanceof Uint8Array || raster instanceof ArrayBuffer) bytes = new Uint8Array(raster);
-        else {
+        else if (raster) {
           bytes = new Uint8Array(raster.data);
           size = raster;
         }
       }
       try {
-        images.set(src, await readImage(bytes, size));
+        images.set(src, await readImage(bytes, size, options.pause));
       } catch (error) {
         const reason = error instanceof ImageError ? error.message : 'damaged';
         problems.set(
