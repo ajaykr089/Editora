@@ -137,7 +137,7 @@ function Grid({ cells, rowNames, columnNames, columnCount, mostWidth = Infinity,
     const x = column * (wide + GAP);
     return { x: isRTL ? width - x - wide : x, y: head + row * (rowHeight + GAP) };
   };
-  const plus = toneColor(theme, tone) ?? theme.palette[0];
+  const plus = toneColor(theme, tone) ?? theme.single;
   const minus = toneColor(theme, negativeTone) ?? theme.tones.danger;
 
   const pieces = useMemo(() => {

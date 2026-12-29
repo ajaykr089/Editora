@@ -115,7 +115,7 @@ export function Chart(props: ChartProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const model = useMemo(() => createModel(input, isRound ? 'line' : type, format), [signature]);
 
-  const all: Colored[] = useMemo(() => model.series.map((one) => ({ ...one, color: seriesColor(theme, one) })), [model, theme]);
+  const all: Colored[] = useMemo(() => model.series.map((one) => ({ ...one, color: !one.tone && model.series.length === 1 ? theme.single : seriesColor(theme, one) })), [model, theme]);
   const shown = useMemo(() => {
     const left = all.filter(({ key }) => !hidden.includes(key));
     return { ...model, series: left.length ? left : all };
