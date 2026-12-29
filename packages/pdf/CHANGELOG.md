@@ -1,5 +1,11 @@
 # @editora/pdf
 
+## 0.5.1
+
+### Patch Changes
+
+- 2c202ed: Correct the documentation of repeatable output: files are the same on every run, and the same across browsers with `compress: false`.
+
 ## 0.5.0
 
 ### Minor Changes
