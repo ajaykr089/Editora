@@ -185,6 +185,28 @@
   color: var(--ink-2);
 }
 
+/* The example app. */
+.rn-note,
+.rn-sum {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.rn-sum code {
+  overflow-wrap: anywhere;
+}
+.rn-tools .rn-made-with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.rn-tools .rn-made-with a {
+  padding-block: 4px;
+}
+.rn-main.rn-even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @media (max-width: 1000px) {
   .rn-hero {
     grid-template-columns: minmax(0, 1fr);
@@ -206,10 +228,11 @@
   .rn-pack {
     padding-block: 48px;
   }
-  .rn-main {
+  .rn-main,
+  .rn-main.rn-even {
     grid-template-columns: minmax(0, 1fr);
   }
-  .rn-main .rn-copy {
+  .rn-main:not(.rn-even) .rn-copy {
     order: -1;
   }
   .rn-art {
