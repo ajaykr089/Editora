@@ -798,7 +798,8 @@ function sanitizeHTMLElement(
 
   if (SEMANTIC_INLINE_TAGS.has(tag) && !element.attributes.length && !element.className && !element.style.cssText) {
     const hasElementChildren = element.children.length > 0;
-    const hasText = (element.textContent || '').trim().length > 0;
+    // Chromium and Safari copy the space beside a formatted word in a span of its own.
+    const hasText = (element.textContent || '').length > 0;
     if (!hasElementChildren && !hasText) {
       element.remove();
       counters.removedElements += 1;

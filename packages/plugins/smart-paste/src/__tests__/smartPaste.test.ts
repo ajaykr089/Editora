@@ -52,6 +52,12 @@ describe('smart paste', () => {
     expect(make({ defaultProfile: 'balanced' }).html('<p><b>one</b> <i>two</i></p>\n  <p>a   b</p>')).toBe('<p><b>one</b> <i>two</i></p><p>a b</p>');
   });
 
+  it.each(['fidelity', 'balanced'] as const)('keeps the spaces Chromium and Safari copy in a span of their own (%s)', (defaultProfile) => {
+    const { editor, html } = make({ defaultProfile });
+    html('<span>a<span> </span></span><i>word</i><span><span class="Apple-converted-space">&nbsp;</span>b</span>');
+    expect(editor.textContent!.replace(/\u00a0/g, ' ')).toBe('a word b');
+  });
+
   it('keeps the lines of code', () => {
     expect(make({ defaultProfile: 'balanced' }).html('<pre>a\n    b</pre>')).toBe('<pre>a\n    b</pre>');
   });
