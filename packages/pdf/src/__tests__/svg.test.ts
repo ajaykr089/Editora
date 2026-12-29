@@ -67,11 +67,11 @@ describe('SVG images', () => {
   });
 
   it('go through rasterizeImage when a part cannot be drawn, else say what is missing', async () => {
-    const svg = wrap('<filter id="f"><feDiffuseLighting/></filter><rect width="9" height="9" filter="url(#f)"/>');
+    const svg = wrap('<foreignObject width="9" height="9"><iframe src="x"/></foreignObject><rect width="9" height="9"/>');
     const asked: string[] = [];
     const { warnings, pdf } = await draw(svg, { rasterizeImage: async (_, type) => void asked.push(type) });
     expect(asked).toEqual(['image/svg+xml']);
-    expect(warnings).toEqual(['SVG images were drawn without their filters']);
+    expect(warnings).toEqual(['SVG images were drawn without their HTML content']);
     expect(pdf.text).toContain('0 0 m 9 0 l');
   });
 
@@ -137,7 +137,7 @@ describe('SVG images', () => {
     expect(warnings).toEqual([]);
     expect(pdf.pages[0].text.replace(/\s+/g, ' ')).toBe('Christmas shopping second line Fallback');
     expect(content).toContain('1 0.867 0.933 rg');
-    const film = await draw(wrap('<foreignObject width="9" height="9"><video/></foreignObject>'), { rasterizeImage: async () => undefined });
+    const film = await draw(wrap('<foreignObject width="9" height="9"><object/></foreignObject>'), { rasterizeImage: async () => undefined });
     expect(film.warnings).toEqual(['SVG images were drawn without their HTML content']);
   });
 
@@ -176,6 +176,34 @@ text</textarea><input type="password" value="abc"/><input type="range"/><progres
     expect(text).toBe('Left Right A badge x2');
     expect(content).toContain('0.671 0.804 0.937 rg');
     expect(content).toContain('0.071 0.204 0.337 rg');
+  });
+
+  it('are lit and pushed around by noise, and by themselves when the outlines of their letters are at hand', async () => {
+    const noise = '<feTurbulence type="fractalNoise" baseFrequency=".1" numOctaves="2" result="n"/>';
+    const light = '<feDistantLight azimuth="45" elevation="60"/>';
+    const filtered = async (filter: string, opacity = 0.5) => {
+      const asked: string[] = [];
+      const result = await draw(wrap(`<filter id="f">${filter}</filter><g filter="url(#f)"><rect width="30" height="20" fill="red"/><rect x="20" y="5" width="30" height="20" fill="blue" opacity="${opacity}"/><text y="40">Once</text></g>`), { rasterizeImage: async (_, type) => void asked.push(type) });
+      expect(result.pdf.text).not.toMatch(/NaN|undefined|Infinity/);
+      return asked.length ? undefined : result;
+    };
+    const lit = (color: string) => filtered(`${noise}<feGaussianBlur stdDeviation="1"/><feDiffuseLighting surfaceScale="2" lighting-color="${color}">${light}</feDiffuseLighting>`);
+    expect((await lit('white'))!.pdf.text).toMatch(/\/Subtype \/Image[^>]*\/DeviceGray/);
+    expect((await lit('red'))!.pdf.text).toMatch(/\/Subtype \/Image[^>]*\/DeviceRGB/);
+    for (const source of ['<fePointLight x="10" y="10" z="20"/>', '<feSpotLight x="10" y="10" z="30" pointsAtX="20" pointsAtY="20" pointsAtZ="0" limitingConeAngle="30"/>']) {
+      expect(await filtered(`${noise}<feSpecularLighting surfaceScale="5" specularExponent="10">${source}</feSpecularLighting><feComposite in2="SourceGraphic" operator="arithmetic" k1="1"/>`)).toBeDefined();
+    }
+    const move = `${noise}<feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/>`;
+    const rough = await filtered(move, 1);
+    const pieces = rough!.pdf.text.match(/ re W n\n1 0 0 1/g)!.length;
+    expect(pieces).toBeGreaterThan(20);
+    // The words can be found and copied once: all pieces but the first are marked as having none.
+    expect(rough!.pdf.text.match(/\/ActualText \(\)/g)).toHaveLength(pieces - 1);
+    expect(rough!.warnings).toEqual([]);
+    expect((await filtered(move))!.pdf.text).toContain('/Luminosity');
+    // Standard fonts are not in the file, so their letters have no outlines to work with.
+    expect(await filtered(`<feDiffuseLighting in="SourceAlpha">${light}</feDiffuseLighting>`)).toBeUndefined();
+    expect(await filtered('<feDisplacementMap in="SourceGraphic" in2="SourceGraphic" scale="8"/>')).toBeUndefined();
   });
 
   it('get thicker and thinner, and have noise as a picture', async () => {
@@ -226,13 +254,14 @@ text</textarea><input type="password" value="abc"/><input type="range"/><progres
     const levels = Array.from({ length: 12 }, (_, index) => `<g id="l${index}">${`<use href="#l${index + 1}"/>`.repeat(10)}</g>`).join('');
     for (const inner of ['<g id="a"><use href="#a"/></g>', `<defs>${levels}</defs><use href="#l0"/>`, '<path d="M nonsense 1 1 1"/><path d="L5 5"/><circle r="-1"/><polygon points="1"/><rect width="NaN"/>', '<linearGradient id="g" href="#g"/><rect width="5" height="5" fill="url(#g)"/>',
       '<mask id="m"><rect width="9" height="9" mask="url(#m)"/></mask><rect width="9" height="9" mask="url(#m)"/>', '<pattern id="p" width="1" height="1"><rect width="9" height="9" fill="url(#p)"/></pattern><rect width="9" height="9" fill="url(#p)"/>',
-      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', ...['<table>', '<div style="display:flex">', '<span style="display:inline-block">'].map((open) => {
+      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', ...['<table>', '<div style="display:flex">', '<span style="display:inline-block">', '<div style="display:grid">', '<div style="display:flex;flex-direction:column">', '<div style="float:left">', '<div style="position:absolute">'].map((open) => {
         const close = `</${/\w+/.exec(open)![0]}>`;
         const cell = open === '<table>' ? ['<tr><td>', '</td></tr>'] : ['', ''];
         return `<foreignObject width="50" height="50">${(open + cell[0]).repeat(40)}x${(cell[1] + close).repeat(40)}</foreignObject>`;
       }),
       '<foreignObject width="50" height="50"><table><tr><td colspan="99999999" rowspan="99999999">x</td><td rowspan="0" width="1e9">y</td></tr></table></foreignObject>',
       `<filter id="f"><feTurbulence baseFrequency="1e9" numOctaves="1e9" seed="-1e99" stitchTiles="stitch"/></filter>${'<rect width="99" height="49" filter="url(#f)"/>'.repeat(20)}`,
+      '<filter id="f" x="-1e6" y="-1e6" width="1e9" height="1e9"><feTurbulence baseFrequency=".1" result="n"/><feGaussianBlur stdDeviation="1e6"/><feSpecularLighting surfaceScale="1e99" specularExponent="-5"><feSpotLight x="1e99" z="x"/></feSpecularLighting><feDisplacementMap in="SourceGraphic" in2="n" scale="1e9"/></filter><rect width="9" height="9" filter="url(#f)"/>',
       '<filter id="f"/><rect width="9" height="9" filter="url(#f)"/><g filter="url(#f)"/><g style="filter:blur(2px)"/>',
       `<filter id="f"><feGaussianBlur stdDeviation="2"/></filter>${'<g filter="url(#f)">'.repeat(30)}<rect width="9" height="9"/>${'</g>'.repeat(30)}`]) {
       const { content } = await draw(wrap(inner));

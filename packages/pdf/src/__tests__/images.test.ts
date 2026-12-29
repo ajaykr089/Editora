@@ -286,7 +286,7 @@ describe('PNG', () => {
     const dicts = Array.from(parsePdf(result.data).objects.values()).filter((body) => body.includes('/Subtype /Image'));
     expect(dicts).toHaveLength(2);
     for (const body of dicts) expect(body).toContain('/Filter /FlateDecode');
-    const stream = Array.from(parsePdf(result.data).streams.values()).find((data) => data.length === 64 * 64 * 3);
+    const stream = Array.from(parsePdf(result.data).streams.values()).find((data) => data.length === 64 * 64);
     expect(stream).toBeDefined();
   });
 });

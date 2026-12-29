@@ -6,7 +6,7 @@
  * from 0; CFF (OpenType .otf) fonts are embedded whole.
  */
 
-import { deflate } from './compress.js';
+import type { Deflate } from './compress.js';
 import type { FontFace, Synthetic } from './fonts.js';
 import type { Cluster } from './shape.js';
 import { md5 } from './md5.js';
@@ -43,6 +43,23 @@ function utf16Hex(text: string): string {
   return out;
 }
 
+/** What to take back after a trial. */
+let undo: Array<() => void> | undefined;
+
+/**
+ * Draw something only to see whether it can be. The fonts do not take note of its letters, or they would be numbered in the
+ * order in which the drawings of a document happen to load.
+ */
+export function trial(draw: () => void): void {
+  undo = [];
+  try {
+    draw();
+  } finally {
+    for (const back of undo.reverse()) back();
+    undo = undefined;
+  }
+}
+
 export class EmbeddedFace implements FontFace {
   readonly baseName: string;
   readonly ascent: number;
@@ -50,10 +67,10 @@ export class EmbeddedFace implements FontFace {
   readonly base?: FontFace;
   readonly synthetic?: Synthetic;
   /** Glyphs are renumbered for the subset; whole fonts keep their numbers. */
-  private readonly whole: boolean;
+  readonly whole: boolean;
   /** Original glyph number to the number used in the PDF. */
   private ids = new Map<number, number>();
-  private order: number[] = [0];
+  readonly order: number[] = [0];
   /** PDF glyph number to the text it stands for. */
   private unicode = new Map<number, string>();
   private scale: number;
@@ -98,10 +115,16 @@ export class EmbeddedFace implements FontFace {
       const glyph = this.font.cmap.get(char.codePointAt(0)!);
       if (glyph === undefined) continue;
       const id = this.use(glyph);
-      if (!this.unicode.has(id)) this.unicode.set(id, char);
+      if (!this.unicode.has(id)) this.spell(id, char);
       out += String.fromCharCode(id >> 8, id & 0xff);
     }
     return out;
+  }
+
+  private spell(id: number, text: string): void {
+    const before = this.unicode.get(id);
+    this.unicode.set(id, text);
+    undo?.push(() => (before === undefined ? this.unicode.delete(id) : this.unicode.set(id, before)));
   }
 
   /** The number a glyph has in the PDF, which will hold it. */
@@ -111,6 +134,10 @@ export class EmbeddedFace implements FontFace {
       id = this.whole ? glyph : this.order.length;
       this.ids.set(glyph, id);
       this.order.push(glyph);
+      undo?.push(() => {
+        this.order.pop();
+        this.ids.delete(glyph);
+      });
     }
     return id;
   }
@@ -178,16 +205,16 @@ export class EmbeddedFace implements FontFace {
     });
     ids.forEach((id, index) => {
       if (this.unicode.has(id)) return;
-      if (own[index]) this.unicode.set(id, own[index]!);
+      if (own[index]) this.spell(id, own[index]!);
       else {
         // Every glyph needs some text (PDF/UA): what the others do not cover, or a character that takes no space.
-        this.unicode.set(id, rest || '\u200b');
+        this.spell(id, rest || '\u200b');
         rest = '';
       }
     });
   }
 
-  async write(file: PdfFile, compress: boolean): Promise<Ref> {
+  async write(file: PdfFile, deflate?: Deflate): Promise<Ref> {
     const { font } = this;
     let program: Uint8Array;
     let widths: Array<[number, number]>;
@@ -216,7 +243,7 @@ export class EmbeddedFace implements FontFace {
     const fontName = `${prefix}${this.baseName}`;
 
     const programData = binary(program);
-    const packed = compress ? await deflate(programData) : null;
+    const packed = (await deflate?.(programData)) ?? null;
     const fileDict = font.cff ? { Subtype: name('OpenType') } : { Length1: program.length };
     const fontFile = file.addStream(packed === null ? fileDict : { ...fileDict, Filter: name('FlateDecode') }, packed ?? programData);
 
@@ -255,7 +282,7 @@ export class EmbeddedFace implements FontFace {
     });
 
     const cmap = toUnicode(this.unicode);
-    const cmapPacked = compress ? await deflate(cmap) : null;
+    const cmapPacked = (await deflate?.(cmap)) ?? null;
     const toUnicodeRef = file.addStream(cmapPacked === null ? {} : { Filter: name('FlateDecode') }, cmapPacked ?? cmap);
     return file.add({
       Type: name('Font'),

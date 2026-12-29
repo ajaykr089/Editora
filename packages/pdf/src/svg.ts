@@ -1,17 +1,19 @@
 /**
  * SVG images, drawn as the vectors they are: sharp at any size, small, and with text that can be selected. Shapes,
  * paths, groups, `use`, transforms, gradients, patterns, clipping, masks, markers, text (along paths too), HTML labels,
- * filters, blending and the usual CSS are drawn. What is not (filters that light a drawing or push it around) is
- * reported, so the caller can draw the image as pixels instead.
+ * filters, blending and the usual CSS are drawn. What is not (HTML such as video, or filters on letters whose outlines
+ * are not at hand) is reported, so the caller can draw the image as pixels instead.
  */
 
+import { trial } from './embedded.js';
 import type { FontSet } from './fonts.js';
 import { fromBase64, readImage, type PdfImage } from './image.js';
-import type { Canvas, Form } from './render.js';
+import { Canvas, FontResources, type Form } from './render.js';
 import { name, num, type PdfDict } from './serialize.js';
 import { StructElem } from './structure.js';
 import type * as Filters from './svg-filter.js';
 import type * as Labels from './svg-html.js';
+import type * as Steps from './svg-steps.js';
 import {
   back, BLEND_MODES, bounds, clamp, cm, declarations, ellipse, grown, hrefOf, IDENTITY, INHERITED, joined, length, matches, moved, multiply, numbers, parseColor, parseCss, parsePath, parseTransform, PROPERTIES,
   reference, viewport, walker, write, type Box, type Command, type Matrix, type Rule, type Style,
@@ -19,6 +21,7 @@ import {
 import { breakLines, directItems, pushText, type Item, type Line, type RGB, type RunStyle } from './text.js';
 import { isElement, parseXml, textOf, type XmlElement } from './xml.js';
 import { firstDirection } from './bidi.js';
+import { atan2, cos, hypot, sin } from './steady.js';
 
 export { parsePath };
 /** Finds a picture inside the drawing. */
@@ -34,6 +37,8 @@ const MOST_ELEMENTS = 100_000;
 const DEEPEST = 64;
 /** Pixels of noise in one drawing. */
 const MOST_NOISE = 1_000_000;
+/** Pixels worked out for filters in one drawing. */
+const MOST_PIXELS = 8_000_000;
 /** Tiles of a pattern; of one inside a pattern, a hundredth. */
 const MOST_TILES = 100_000;
 /** Elements that draw nothing where they stand. */
@@ -80,9 +85,19 @@ class Drawing {
   /** Filters around what is drawn now. Each blur is dozens of copies, so blurs in blurs in blurs would take readers for ever. */
   private filtering = 0;
   private filters?: typeof Filters;
+  /** For filters that need the pixels of what they change. */
+  private steps?: typeof Steps;
+  /** Drawing only to find out what cannot be drawn. */
+  private trying = false;
+  /** Whether a filter needs pixels. */
+  private pixels = false;
+  /** How much larger things are drawn here than at the root. */
+  private zoom = 1;
   private labels?: typeof Labels;
   /** Pixels to a unit, where there is no way around them. */
   private density = { scale: 1, left: 0 };
+  /** The same for the pixels of drawings, and how many pixels of a screen there are to a unit. */
+  private canvasOf = { scale: 1, css: 1, room: { left: 0 } };
   /** What colour filters make of the colours. */
   private recolor: (color: RGB) => RGB = (color) => color;
   readonly owner = new StructElem('Span', null);
@@ -121,26 +136,35 @@ class Drawing {
     const styles = [...this.rules.map((rule) => rule.style), ...all.map((element) => ({ ...element.attrs, ...declarations(element.attrs.style ?? '') }) as Style)];
     if (styles.some((style) => (style.filter ?? 'none') !== 'none')) this.filters = await import('./svg-filter.js');
     if (all.some((element) => element.tag === 'foreignObject')) this.labels = await import('./svg-html.js');
-    const check = (style: Style, picture = false) => {
-      if (this.filters && style.filter && !this.filters.canFilter(style.filter, picture, (id) => this.ids.get(id))) this.unsupported.add('filter');
-    };
     const visit = (element: XmlElement) => {
       if (element.tag === 'foreignObject') {
         if (!this.labels!.isPlainHtml(element)) this.unsupported.add('foreignObject');
         pictures.push(...this.labels!.picturesIn(element));
+        this.labels!.drawingsIn(element).forEach(visit);
         return;
       }
-      check({ ...element.attrs, ...declarations(element.attrs.style ?? '') }, hasPicture(element));
-      if (element.tag === 'image') pictures.push(hrefOf(element) ?? '');
+      if (element.tag === 'image' || (element.tag === 'feImage' && !hrefOf(element)?.startsWith('#'))) pictures.push(hrefOf(element) ?? '');
       (element.tag === 'switch' ? this.choose(element) : element.children.filter(isElement)).forEach(visit);
     };
     visit(this.root);
-    for (const { style } of this.rules) check(style);
     for (const src of new Set(pictures)) {
       const image = await find(src).catch(() => undefined);
       if (image) this.images.set(src, image);
       else this.unsupported.add('image');
     }
+    if (!this.filters) return;
+    // Drawing it once for nothing, without working anything out, shows whether a filter needs the pixels of something.
+    const attempt = () => {
+      this.trying = true;
+      trial(() => this.draw(new Canvas(0, 1000, new FontResources()), 0, 0, this.width, this.height));
+      this.trying = false;
+    };
+    attempt();
+    if (!this.pixels) return;
+    this.steps = await import('./svg-steps.js');
+    const allOf = (images: Iterable<PdfImage>): PdfImage[] => Array.from(images).flatMap((image) => [image, ...allOf(image.pictures ?? [])]);
+    for (const image of new Set(allOf(this.images.values()))) await this.steps.readPixels(image);
+    attempt();
   }
 
   /** Of a switch, the last one is what every viewer can show; HTML only when there is nothing else. */
@@ -151,7 +175,10 @@ class Drawing {
 
   draw(canvas: Canvas, x: number, top: number, width: number, height: number): void {
     this.left = MOST_ELEMENTS;
-    this.density = { scale: Math.max(1, (1.5 * width) / (this.box[2] || 1)), left: MOST_NOISE };
+    const unit = width / (this.box[2] || 1);
+    this.density = { scale: this.trying ? 0.001 : Math.max(1, 1.5 * unit), left: MOST_NOISE };
+    this.canvasOf = { scale: 3 * unit, css: unit / 0.75, room: { left: MOST_PIXELS } };
+    this.zoom = 1;
     const state: State = { style: {}, path: [], opacity: 1 };
     // From here on, positions are the drawing's own, counted from its top left corner.
     canvas.raw(`q ${num(x)} ${num(canvas.height - top - height)} ${num(width)} ${num(height)} re W n`);
@@ -206,11 +233,16 @@ class Drawing {
 
     canvas.raw('q');
     const transform = parseTransform(style.transform);
-    if (transform !== IDENTITY) canvas.raw(cm(transform));
+    const zoom = this.zoom;
+    if (transform !== IDENTITY) {
+      canvas.raw(cm(transform));
+      this.zoom *= growth(transform);
+    }
     this.clip(canvas, style['clip-path'], () => this.extent(element, state), state);
     if (this.isOne(element, state)) this.asOne(canvas, element, state);
     else this.body(canvas, element, state);
     canvas.raw('Q');
+    this.zoom = zoom;
   }
 
   /** Whether an effect is of the element as a whole, and not of each thing in it. */
@@ -266,9 +298,14 @@ class Drawing {
   private filter(canvas: Canvas, element: XmlElement, form: Form, box: Box | undefined, state: State): Form | undefined {
     const { style } = state;
     const value = style.filter;
-    const { applyFilter, applyFunctions, canFilter, Layers, reachOf } = this.filters!;
-    const layers = (region: Box) => new Layers(canvas, region, this.density, (draw) => this.upright(canvas, draw));
-    if (!canFilter(value, hasPicture(element), (id) => this.ids.get(id))) return form;
+    const { applyFilter, applyFunctions, Layers, reachOf } = this.filters!;
+    // Things drawn larger need more pixels.
+    const { density } = this;
+    const [before, zoom] = [density.scale, this.zoom];
+    density.scale *= Math.max(1, zoom);
+    const { steps, trying: dry } = this;
+    const tools = steps && { steps, dry, scale: this.canvasOf.scale * zoom, css: this.canvasOf.css * zoom, room: this.canvasOf.room };
+    const layers = (region: Box) => new Layers(canvas, region, density, (draw) => this.upright(canvas, draw));
     const outer = this.recolor;
     const source = {
       form,
@@ -281,16 +318,45 @@ class Drawing {
       },
     };
     const filter = this.ids.get(reference(value) ?? '');
-    if (filter?.tag === 'filter') {
-      const { attrs } = filter;
-      const region = this.region(attrs, attrs.filterUnits === 'userSpaceOnUse', box, ['-10%', '120%']);
-      const scale: [number, number] = attrs.primitiveUnits === 'objectBoundingBox' && box ? [box[2] - box[0], box[3] - box[1]] : [1, 1];
-      const own = this.enter(filter, { style: { color: style.color ?? '#000' }, path: [this.root], opacity: 1 });
-      return region && applyFilter(layers(region), source, filter, scale, (child) => this.enter(child, own).style);
+    try {
+      if (filter?.tag === 'filter') {
+        const { attrs } = filter;
+        const region = this.region(attrs, attrs.filterUnits === 'userSpaceOnUse', box, ['-10%', '120%']);
+        const scale: [number, number] = attrs.primitiveUnits === 'objectBoundingBox' && box ? [box[2] - box[0], box[3] - box[1]] : [1, 1];
+        const own = this.enter(filter, { style: { color: style.color ?? '#000' }, path: [this.root], opacity: 1 });
+        if (!region || !(region[2] > region[0] && region[3] > region[1])) return undefined;
+        const place = { box, picture: (child: XmlElement, area: Box) => this.filterPicture(canvas, child, area, own) };
+        return applyFilter(layers(region), source, filter, scale, (child) => this.enter(child, own).style, canvas, place, tools);
+      }
+      if (!box) return form;
+      const width = this.across(style['stroke-width'] ?? '1', 'both', this.size(style));
+      return applyFunctions(layers(grown(box, reachOf(value) + 4 * width)), source, value, style.color ?? '#000', canvas, tools);
+    } catch (error) {
+      if (error instanceof this.filters!.NeedsPixels) this.pixels = true;
+      else if (steps && error instanceof steps.PaintError) this.unsupported.add('filter');
+      else throw error;
+      return form;
+    } finally {
+      density.scale = before;
     }
-    if (!box) return form;
-    const width = this.across(style['stroke-width'] ?? '1', 'both', this.size(style));
-    return applyFunctions(layers(grown(box, reachOf(value) + 4 * width)), source, value, style.color ?? '#000');
+  }
+
+  /** What an `feImage` shows: an element of the drawing where it is, or a picture fitted into the area. */
+  private filterPicture(canvas: Canvas, element: XmlElement, area: Box, state: State): Form | undefined {
+    const href = hrefOf(element) ?? '';
+    const target = href.startsWith('#') ? this.ids.get(href.slice(1)) : undefined;
+    if (target) {
+      if (this.busy.has(target)) return undefined;
+      this.busy.add(target);
+      const form = canvas.form(this.room, () => this.element(canvas, target, state));
+      this.busy.delete(target);
+      return form;
+    }
+    const image = this.images.get(href);
+    const [width, height] = [area[2] - area[0], area[3] - area[1]];
+    if (!image || !(width > 0 && height > 0)) return undefined;
+    const fit = viewport([0, 0, image.width, image.height], width, height, element.attrs.preserveAspectRatio);
+    return canvas.form(area, () => this.upright(canvas, () => canvas.image(image, area[0] + fit[4], area[1] + fit[5], image.width * fit[0], image.height * fit[3])));
   }
 
   /** The box around what an element draws, without the width of its lines. */
@@ -379,13 +445,19 @@ class Drawing {
     this.nested(canvas, target, this.enter(target, state), x, y, size('width', this.box[2]), size('height', this.box[3]));
   }
 
-  private nested(canvas: Canvas, element: XmlElement, state: State, x: number, y: number, width: number, height: number): void {
+  nested(canvas: Canvas, element: XmlElement, state: State, x: number, y: number, width: number, height: number): void {
     if (!(width > 0 && height > 0)) return;
     const viewBox = numbers(element.attrs.viewBox);
     if (state.style.overflow !== 'visible') canvas.raw(`${num(x)} ${num(y)} ${num(width)} ${num(height)} re W n`);
     canvas.raw(cm([1, 0, 0, 1, x, y]));
-    if (viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0) canvas.raw(cm(viewport(viewBox, width, height, element.attrs.preserveAspectRatio)));
+    const zoom = this.zoom;
+    if (viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0) {
+      const fit = viewport(viewBox, width, height, element.attrs.preserveAspectRatio);
+      canvas.raw(cm(fit));
+      this.zoom *= growth(fit);
+    }
     this.children(canvas, element, state);
+    this.zoom = zoom;
   }
 
   /** The outline of a shape; undefined for elements that are not one. */
@@ -683,7 +755,7 @@ class Drawing {
     for (const [op, ...v] of outline) {
       const before = corners[corners.length - 1];
       const [x, y] = op === 'h' ? [corners[start].x, corners[start].y] : v.slice(-2);
-      const angle = (fromX: number, fromY: number, toX: number, toY: number) => (fromX === toX && fromY === toY ? undefined : Math.atan2(toY - fromY, toX - fromX));
+      const angle = (fromX: number, fromY: number, toX: number, toY: number) => (fromX === toX && fromY === toY ? undefined : atan2(toY - fromY, toX - fromX));
       if (op === 'm') {
         start = corners.length;
         corners.push({ x, y });
@@ -697,7 +769,7 @@ class Drawing {
       if (!marker) return;
       const { attrs } = marker;
       const both = corner.in !== undefined && corner.out !== undefined;
-      let turn = both ? Math.atan2(Math.sin(corner.in!) + Math.sin(corner.out!), Math.cos(corner.in!) + Math.cos(corner.out!)) : corner.in ?? corner.out ?? 0;
+      let turn = both ? atan2(sin(corner.in!) + sin(corner.out!), cos(corner.in!) + cos(corner.out!)) : corner.in ?? corner.out ?? 0;
       if (attrs.orient === 'auto-start-reverse' && index === 0) turn += Math.PI;
       else if (!/^auto/.test(attrs.orient ?? '')) turn = ((parseFloat(attrs.orient ?? '0') || 0) * Math.PI) / 180;
       const stroke = style['stroke-width'] === undefined ? 1 : this.across(style['stroke-width'], 'both');
@@ -707,7 +779,7 @@ class Drawing {
       const fit = viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0 ? viewport(viewBox, width, height, attrs.preserveAspectRatio) : IDENTITY;
       const [refX, refY] = [length(attrs.refX, 0) ?? 0, length(attrs.refY, 0) ?? 0];
       canvas.raw('q');
-      canvas.raw(cm([Math.cos(turn) * scale, Math.sin(turn) * scale, -Math.sin(turn) * scale, Math.cos(turn) * scale, corner.x, corner.y]));
+      canvas.raw(cm([cos(turn) * scale, sin(turn) * scale, -sin(turn) * scale, cos(turn) * scale, corner.x, corner.y]));
       canvas.raw(cm([1, 0, 0, 1, -(refX * fit[0] + fit[4]), -(refY * fit[3] + fit[5])]));
       if (marker.attrs.overflow !== 'visible') canvas.raw(`0 0 ${num(width)} ${num(height)} re W n`);
       if (fit !== IDENTITY) canvas.raw(cm(fit));
@@ -833,7 +905,7 @@ class Drawing {
             const { x: atX, y: atY, angle } = chunk.path.along.at(middle);
             const off = rise + (shift + raise) * piece.size;
             const half = piece.width / 2;
-            out.push({ ...piece, x: atX - half * Math.cos(angle) - off * Math.sin(angle), y: atY - half * Math.sin(angle) + off * Math.cos(angle), angle: angle + (piece.angle ?? 0) });
+            out.push({ ...piece, x: atX - half * cos(angle) - off * sin(angle), y: atY - half * sin(angle) + off * cos(angle), angle: angle + (piece.angle ?? 0) });
           }
         } else {
           penY += dy;
@@ -853,7 +925,7 @@ class Drawing {
       const { line, spacing, x, y, size, angle } = piece;
       const { style } = piece.state;
       if (!line?.fragments.length) continue;
-      const turn: Matrix = angle ? [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), x, y] : IDENTITY;
+      const turn: Matrix = angle ? [cos(angle), sin(angle), -sin(angle), cos(angle), x, y] : IDENTITY;
       const [left, base] = angle ? [0, 0] : [x, y];
       const letters = (ink?: { ops: string; mode: 1 | 2 | 7 }) => canvas.text(line.fragments.map((fragment) => ({ ...fragment, x: left + fragment.x, y: base })), ink);
       const write = (ink?: { ops: string; mode: 1 | 2 }) => {
@@ -917,6 +989,9 @@ function extentOf(piece: Placed): Box {
   return grown([piece.x, piece.y, piece.x, piece.y], Math.max(up, piece.width));
 }
 
+/** How much larger a matrix makes things. */
+const growth = ([a, b, c, d]: Matrix) => Math.sqrt(Math.abs(a * d - b * c)) || 1;
+
 const hasPicture = (element: XmlElement): boolean => element.tag === 'image' || element.children.some((child) => isElement(child) && hasPicture(child));
 
 type Stop = { offset: number; color: RGB; opacity: number };
@@ -928,15 +1003,15 @@ function repeated(coords: number[], stops: Stop[], area: Box, matrix: Matrix, re
   let to = 1;
   if (coords.length === 4) {
     const [x1, y1, x2, y2] = coords;
-    const size = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    const size = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
     if (!size) return { coords, stops };
     const along = corners.map(([x, y]) => ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / size);
     [from, to] = [Math.floor(Math.min(...along)), Math.ceil(Math.max(...along))];
   } else {
     const [fx, fy, , cx, cy, r] = coords;
-    const spare = r - Math.hypot(cx - fx, cy - fy);
+    const spare = r - hypot(cx - fx, cy - fy);
     if (spare <= 0) return { coords, stops };
-    to = Math.ceil(Math.max(...corners.map(([x, y]) => Math.hypot(x - fx, y - fy))) / spare);
+    to = Math.ceil(Math.max(...corners.map(([x, y]) => hypot(x - fx, y - fy))) / spare);
   }
   from = Math.max(from, -100);
   to = Math.max(from + 1, Math.min(to, 100));
@@ -977,6 +1052,7 @@ export async function readSvg(bytes: Uint8Array, fonts: FontSet, find?: FindPict
     height: drawing.height * 0.75,
     orientation: 1,
     unsupported: Array.from(drawing.unsupported),
+    pictures: Array.from(drawing.images.values()),
     draw: (canvas, x, top, width, height) => drawing.draw(canvas, x, top, width, height),
     write: () => Promise.reject(new Error('SVG images are drawn on the page')),
   };

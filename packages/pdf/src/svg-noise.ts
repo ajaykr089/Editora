@@ -3,8 +3,11 @@
  * grain look here as they do in browsers. Noise has no shapes, so this is the one filter that is a picture in the file.
  */
 
-import { pixelImage, type PdfImage } from './image.js';
+import type { PdfImage } from './image.js';
+import { rasterImage } from './raster.js';
 import { clamp, numbers, type Box } from './svg-parse.js';
+import type { RGB } from './text.js';
+import { cos, exp, pow, sin } from './steady.js';
 
 /** Pixels that only filters see: red, green, blue and opacity, from 0 to 1, not multiplied. */
 export interface Pixels {
@@ -19,8 +22,10 @@ export interface Pixels {
 const MOST_PIXELS = 250_000;
 const SIZE = 256;
 
-export const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-export const fromLinear = (value: number) => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
+/** Without the last digits, which are not the same in every browser for powers, sines and the like. */
+const steady = Math.fround;
+export const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : steady(pow((value + 0.055) / 1.055, 2.4)));
+export const fromLinear = (value: number) => (value <= 0.0031308 ? value * 12.92 : steady(1.055 * pow(value, 1 / 2.4) - 0.055));
 
 /** The tables of the specification's own program, with its random numbers. */
 function tables(start: number): { lattice: Uint16Array; slopes: Float64Array } {
@@ -135,22 +140,101 @@ export function changed({ width, height, data, linear }: Pixels, asLight: boolea
   return { width, height, data: out, linear: asLight };
 }
 
-export function imageOf({ width, height, data, linear }: Pixels): PdfImage {
-  const count = width * height;
-  const color = new Uint8Array(count * 3);
-  const alpha = new Uint8Array(count);
-  let grey = true;
-  let opaque = true;
-  for (let at = 0; at < count; at += 1) {
-    for (let channel = 0; channel < 3; channel += 1) {
-      const value = data[at * 4 + channel];
-      color[at * 3 + channel] = Math.round(255 * (linear ? fromLinear(value) : value));
+/** A Gaussian blur; `x` and `y` are in pixels. Colours count by how opaque they are. */
+export function blurred({ width, height, data, linear }: Pixels, x: number, y: number, asLight: boolean): Pixels {
+  let from = changed({ width, height, data, linear }, asLight, (a, b) => {
+    for (let channel = 0; channel < 3; channel += 1) b[channel] = a[channel] * a[3];
+    b[3] = a[3];
+  }).data;
+  const along = (size: number, step: number, long: number) => {
+    if (size < 0.1) return;
+    const reach = Math.min(Math.ceil(size * 3), 200);
+    const weights = Array.from({ length: 2 * reach + 1 }, (_, index) => steady(exp(-((index - reach) * (index - reach)) / (2 * size * size))));
+    const all = weights.reduce((sum, weight) => sum + weight, 0);
+    const out = new Float32Array(from.length);
+    for (let pixel = 0; pixel < width * height; pixel += 1) {
+      const place = step === 1 ? pixel % width : Math.floor(pixel / width);
+      for (let index = Math.max(-reach, -place); index <= Math.min(reach, long - 1 - place); index += 1) {
+        const at = (pixel + index * step) * 4;
+        for (let channel = 0; channel < 4; channel += 1) out[pixel * 4 + channel] += (from[at + channel] * weights[index + reach]) / all;
+      }
     }
-    alpha[at] = Math.round(255 * data[at * 4 + 3]);
-    // What cannot be seen need not be kept, and packs to nothing.
-    if (!alpha[at]) color.fill(0, at * 3, at * 3 + 3);
-    grey &&= color[at * 3] === color[at * 3 + 1] && color[at * 3] === color[at * 3 + 2];
-    opaque &&= alpha[at] === 255;
+    from = out;
+  };
+  along(x, 1, width);
+  along(y, width, height);
+  for (let at = 0; at < from.length; at += 4) for (let channel = 0; channel < 3; channel += 1) from[at + channel] = from[at + 3] ? Math.min(1, from[at + channel] / from[at + 3]) : 0;
+  return { width, height, data: from, linear: asLight };
+}
+
+export interface Light {
+  /** `feDistantLight`, `fePointLight` or `feSpotLight`, with its numbers. */
+  kind: string;
+  attrs: Record<string, string>;
+  color: RGB;
+  /** How much height full opacity stands for. */
+  height: number;
+  strength: number;
+  /** For a shine rather than an even light: how sharp it is. */
+  shine?: number;
+}
+
+/** Light on a surface whose height is the opacity of the pixels, as `feDiffuseLighting` and `feSpecularLighting` have it. */
+export function lit({ width, height, data }: Pixels, area: Box, light: Light, asLight: boolean, [apartX, apartY]: [number, number] = [1, 1]): Pixels {
+  const out = new Float32Array(data.length);
+  const number = (key: string, fallback = 0) => {
+    const value = Number(light.attrs[key] ?? fallback);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const color = asLight ? light.color.map(toLinear) : light.color;
+  const unit = (x: number, y: number, z: number) => {
+    const long = Math.sqrt(x * x + y * y + z * z) || 1;
+    return [x / long, y / long, z / long];
+  };
+  const [turn, up] = [(number('azimuth') * Math.PI) / 180, (number('elevation') * Math.PI) / 180];
+  const far = [cos(turn) * cos(up), sin(turn) * cos(up), sin(up)].map(steady);
+  const [px, py, pz] = [number('x'), number('y'), number('z')];
+  const aim = unit(number('pointsAtX') - px, number('pointsAtY') - py, number('pointsAtZ') - pz);
+  const cone = light.attrs.limitingConeAngle === undefined ? -1 : steady(cos((Math.abs(number('limitingConeAngle')) * Math.PI) / 180));
+  const [stepX, stepY] = [(area[2] - area[0]) / width, (area[3] - area[1]) / height];
+  const at = (x: number, y: number) => data[(Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4 + 3];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const [a, b, c, d, e, f, g, h] = [at(x - apartX, y - apartY), at(x, y - apartY), at(x + apartX, y - apartY), at(x - apartX, y), at(x + apartX, y), at(x - apartX, y + apartY), at(x, y + apartY), at(x + apartX, y + apartY)];
+      const [nx, ny, nz] = unit((-light.height * (c + 2 * e + h - a - 2 * d - f)) / (4 * stepX * apartX), (-light.height * (f + 2 * g + h - a - 2 * b - c)) / (4 * stepY * apartY), 1);
+      let [lx, ly, lz] = far;
+      let power = 1;
+      if (light.kind !== 'feDistantLight') {
+        [lx, ly, lz] = unit(px - area[0] - (x + 0.5) * stepX, py - area[1] - (y + 0.5) * stepY, pz - light.height * at(x, y));
+        if (light.kind === 'feSpotLight') {
+          const straight = -(lx * aim[0] + ly * aim[1] + lz * aim[2]);
+          power = straight <= 0 || straight < cone ? 0 : steady(pow(straight, number('specularExponent', 1)));
+        }
+      }
+      const pixel = (y * width + x) * 4;
+      if (light.shine === undefined) {
+        const share = light.strength * Math.max(0, nx * lx + ny * ly + nz * lz) * power;
+        for (let channel = 0; channel < 3; channel += 1) out[pixel + channel] = clamp(share * color[channel]);
+        out[pixel + 3] = 1;
+      } else {
+        const [hx, hy, hz] = unit(lx, ly, lz + 1);
+        const share = light.strength * steady(pow(Math.max(0, nx * hx + ny * hy + nz * hz), light.shine)) * power;
+        const parts = color.map((part) => clamp(share * part));
+        // As bright as it is opaque, so that it can be laid over a drawing.
+        const opacity = Math.max(...parts);
+        for (let channel = 0; channel < 3; channel += 1) out[pixel + channel] = opacity ? parts[channel] / opacity : 0;
+        out[pixel + 3] = opacity;
+      }
+    }
   }
-  return pixelImage(width, height, { color: grey ? color.filter((_, index) => index % 3 === 0) : color, alpha: opaque ? undefined : alpha });
+  return { width, height, data: out, linear: asLight };
+}
+
+/** One of the parts of a pixel, by its letter. */
+export const partOf = (letter: string | undefined) => Math.max(-1, 'RGBA'.indexOf(letter ?? 'A'));
+
+export function imageOf({ width, height, data, linear }: Pixels): PdfImage {
+  const out = new Uint8Array(width * height * 4);
+  for (let at = 0; at < out.length; at += 1) out[at] = Math.round(255 * (linear && (at & 3) < 3 ? fromLinear(data[at]) : data[at]));
+  return rasterImage({ width, height, data: out });
 }

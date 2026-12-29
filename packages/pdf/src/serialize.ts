@@ -5,6 +5,7 @@
  * bytes at the end, so stream data and text can be mixed freely.
  */
 
+import type { Deflate } from './compress.js';
 import { md5 } from './md5.js';
 
 /** A reference to an indirect object. */
@@ -95,7 +96,7 @@ export function serialize(value: PdfValue): string {
 /** Bytes to a binary string. */
 export function binary(bytes: Uint8Array): string {
   let out = '';
-  for (let index = 0; index < bytes.length; index += 0x8000) out += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  for (let index = 0; index < bytes.length; index += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(index, index + 0x8000) as unknown as number[]);
   return out;
 }
 
@@ -146,7 +147,7 @@ export class PdfFile {
    * The whole file. The ID is a hash of the content, so the same objects always give the same bytes. With `deflate`, the
    * objects that are not streams (most of a tagged file: its structure tree) are packed into compressed object streams.
    */
-  async build(root: Ref, info: Ref, deflate?: (data: string) => Promise<string | null>): Promise<Uint8Array> {
+  async build(root: Ref, info: Ref, deflate?: Deflate): Promise<Uint8Array> {
     this.objects.forEach((body, index) => {
       if (body === undefined) throw new Error(`PDF object ${index + 1} was reserved but never written`);
     });
@@ -154,7 +155,7 @@ export class PdfFile {
   }
 
   /** Object streams and a cross-reference stream (PDF 1.5), or null where there is no compression. */
-  private async buildPacked(root: Ref, info: Ref, deflate: (data: string) => Promise<string | null>): Promise<Uint8Array | null> {
+  private async buildPacked(root: Ref, info: Ref, deflate: Deflate): Promise<Uint8Array | null> {
     const bodies = this.objects as string[];
     const ids = bodies.map((_, index) => index + 1).filter((id) => !this.streams.has(id));
     /** Per object: [1, offset, 0], or [2, number of its object stream, place in it]. */

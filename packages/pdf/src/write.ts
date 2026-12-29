@@ -1,8 +1,8 @@
 /** The document tree to a PDF file. */
 
 import { inlineText, type Block, type Doc, type Inline, type Link } from './ast.js';
-import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
-import { deflate } from './compress.js';
+import { canvasRasterize, defaultLoader, ImageError, isBitmap, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
+import { compressor } from './compress.js';
 import { firstDirection } from './bidi.js';
 import { FontSet, loadShaper, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
 import { hyphenator, type Hyphenation } from './hyphenate.js';
@@ -53,10 +53,12 @@ export interface PdfOptions extends ImageOptions {
   /** Stored as the creation date. Left out by default, so the same document gives the same bytes on every run. */
   date?: Date;
   /**
-   * Compress page content (default true). Turn off to read the content streams while debugging, or for the same bytes
-   * in every browser: each has its own compressor, so compressed files differ between them.
+   * Compress the file (default true). Each browser has its own compressor, so compressed files differ a little between
+   * them: `'stable'` uses one of our own, and leaves nothing else to the browser either. The same document and fonts then
+   * give the same bytes in every browser and in Node, and take longer. AVIF images need `rasterizeImage` with it.
+   * `false` leaves the content streams readable, for debugging.
    */
-  compress?: boolean;
+  compress?: boolean | 'stable';
   /**
    * Text at the top or bottom of every page, in the margin: a string, a function of the page number, or text for the
    * left, centre and right. `{page}` and `{pages}` are replaced by the page number and the page count.
@@ -178,7 +180,11 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
   const images = new Map<string, PdfImage>();
   const problems = new Map<string, string>();
   const load = options.loadImage ?? defaultLoader(options.baseUrl);
-  const rasterize = options.rasterizeImage ?? canvasRasterize;
+  /** The caller's own way first, then the browser's, which is fast but not the same in all of them, so not for the same bytes. */
+  const convert = async (bytes: Uint8Array, type: string | undefined) => {
+    if (!type || (!options.rasterizeImage && options.compress === 'stable')) return undefined;
+    return (options.rasterizeImage ?? canvasRasterize)(bytes, type).catch(() => undefined);
+  };
   const inside = defaultLoader(undefined);
   /** Pictures in an SVG image, which may be SVG images with pictures themselves. */
   const picture = (depth: number) => async (src: string): Promise<PdfImage | undefined> => {
@@ -187,9 +193,9 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
     const bytes = loaded instanceof Uint8Array ? loaded : new Uint8Array(loaded);
     const type = sniff(bytes);
     if (type === 'image/svg+xml') return depth < 4 ? (await import('./svg.js')).readSvg(bytes, fonts, picture(depth + 1)) : undefined;
-    if (!type || type === 'image/png' || type === 'image/jpeg') return readImage(bytes);
-    const raster = await rasterize(bytes, type);
-    return raster && readImage(new Uint8Array(raster instanceof Uint8Array || raster instanceof ArrayBuffer ? raster : raster.data));
+    const raster = type === 'image/png' || type === 'image/jpeg' ? undefined : await convert(bytes, type);
+    if (!raster) return readImage(bytes, undefined, options.pause);
+    return readImage(new Uint8Array(raster instanceof Uint8Array || raster instanceof ArrayBuffer ? raster : raster.data));
   };
   await Promise.all(
     Array.from(collectImages(blocks, new Set())).map(async (src) => {
@@ -217,24 +223,24 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
         }
       }
       if (type && type !== 'image/png' && type !== 'image/jpeg') {
-        const raster = await rasterize(bytes, type).catch(() => undefined);
+        const raster = await convert(bytes, type);
         if (!raster && vector) {
           images.set(src, vector);
           report.warn(`SVG images were drawn without their ${vector.unsupported.map((part) => SVG_PARTS[part] ?? part).join(', ')}`);
           return;
         }
-        if (!raster) {
+        if (!raster && !isBitmap(type)) {
           problems.set(src, `${FORMAT_NAMES[type]} images need rasterizeImage to go into a PDF; their alt text was written instead`);
           return;
         }
         if (raster instanceof Uint8Array || raster instanceof ArrayBuffer) bytes = new Uint8Array(raster);
-        else {
+        else if (raster) {
           bytes = new Uint8Array(raster.data);
           size = raster;
         }
       }
       try {
-        images.set(src, await readImage(bytes, size));
+        images.set(src, await readImage(bytes, size, options.pause));
       } catch (error) {
         const reason = error instanceof ImageError ? error.message : 'damaged';
         problems.set(
@@ -423,7 +429,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const pageTree = file.alloc();
   const resources = file.alloc();
   const fontResources = new FontResources();
-  const compress = options.compress !== false;
+  const deflate = await compressor(options.compress, options.pause);
   const pageRefs = pages.map(() => file.alloc());
   const canvases: Canvas[] = [];
 
@@ -455,7 +461,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   for (const [index, canvas] of canvases.entries()) {
     if (options.pause) await options.pause();
     const content = canvas.content();
-    const packed = compress ? await deflate(content) : null;
+    const packed = (await deflate?.(content)) ?? null;
     const contents = packed === null ? file.addStream({}, content) : file.addStream({ Filter: name('FlateDecode') }, packed);
     const annots: Ref[] = [];
     for (const link of canvas.links) {
@@ -498,10 +504,10 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   }
 
   const fontDict: PdfDict = {};
-  for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, compress);
+  for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, deflate);
   const xobjects: PdfDict = {};
-  for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, compress);
-  Object.assign(xobjects, await fontResources.writeForms(file, resources, compress ? deflate : undefined));
+  for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, deflate);
+  Object.assign(xobjects, await fontResources.writeForms(file, resources, deflate));
   const hasImages = Object.keys(xobjects).length > 0;
   file.set(resources, {
     Font: fontDict,
@@ -537,7 +543,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     if (!pdfa) report.warn(`The file is not PDF/A: ${obstacles.join('; ')}`);
     else {
       const profile = (await import('./icc.js')).srgbProfile();
-      const packed = compress ? await deflate(profile) : null;
+      const packed = (await deflate?.(profile)) ?? null;
       const srgb = 'sRGB IEC61966-2.1';
       intent = file.add({
         Type: name('OutputIntent'),
@@ -581,5 +587,5 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping: its letters may not join or combine correctly. ${options.fonts?.shaper ? 'The font has no rules for them; pass one that does' : 'Pass the harfbuzzjs package as fonts.shaper'}`);
   }
   if (options.pause) await options.pause();
-  return { data: await file.build(catalog, info, compress ? deflate : undefined), pageCount: pageRefs.length, pdfua, pdfa, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
+  return { data: await file.build(catalog, info, deflate), pageCount: pageRefs.length, pdfua, pdfa, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
 }

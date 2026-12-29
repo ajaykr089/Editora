@@ -6,6 +6,7 @@
  * are marked as artifacts, which screen readers skip.
  */
 
+import type { Deflate } from './compress.js';
 import type { FontFace } from './fonts.js';
 import { orientationMatrix, type PdfImage } from './image.js';
 import { name, num, serialize, type Name, type PdfDict, type PdfFile, type Ref } from './serialize.js';
@@ -19,7 +20,7 @@ import type { MeasuredSegment, RGB, RunStyle } from './text.js';
 export interface Form {
   key: string;
 }
-interface StoredForm extends Form {
+export interface StoredForm extends Form {
   box: number[];
   content: string;
   group: boolean;
@@ -30,11 +31,11 @@ export type MaskBy = 'Luminosity' | 'Alpha';
 
 /** Resource names for fonts and images, shared by all pages so each is written once. */
 export class FontResources {
-  private names = new Map<FontFace, string>();
-  private imageNames = new Map<PdfImage, string>();
-  private others = new Map<string, Map<string, PdfDict>>();
-  private forms = new Map<string, StoredForm>();
-  private masks = new Map<string, { key: string; form: StoredForm; by: MaskBy }>();
+  readonly names = new Map<FontFace, string>();
+  readonly imageNames = new Map<PdfImage, string>();
+  readonly others = new Map<string, Map<string, PdfDict>>();
+  readonly forms = new Map<string, StoredForm>();
+  readonly masks = new Map<string, { key: string; form: StoredForm; by: MaskBy }>();
 
   nameOf(face: FontFace): string {
     face = face.base ?? face;
@@ -75,8 +76,24 @@ export class FontResources {
     return mask.key;
   }
 
+  /** The same drawing, so many times over, as a transparency group or not. */
+  repeat(form: Form, times: number, group: boolean): Form {
+    const { box, content } = form as StoredForm;
+    return this.form(box, new Array<string>(times).fill(`q\n${content}\nQ`).join('\n'), group);
+  }
+
+  /** Whether no part of a form can be on top of another, as it has only one. */
+  single(form: Form): boolean {
+    return (form as StoredForm).content.match(/(?:^|\s)(?:[fFbBsS]\*?|T[jJ]|sh|Do)(?=\s|$)/g)?.length === 1;
+  }
+
+  /** Whether a form may have parts that are half transparent. */
+  translucent(form: Form): boolean {
+    return /\/\w+ (?:gs|Do|sh)\b/.test((form as StoredForm).content);
+  }
+
   /** Write the forms. They use the resources of the pages, so each may use the others. */
-  async writeForms(file: PdfFile, resources: Ref, deflate?: (data: string) => Promise<string | null>): Promise<PdfDict> {
+  async writeForms(file: PdfFile, resources: Ref, deflate?: Deflate): Promise<PdfDict> {
     const dict: PdfDict = {};
     for (const form of this.forms.values()) {
       const { box, content } = form;
@@ -171,7 +188,7 @@ export class Canvas {
   /** Inside an artifact (a repeated table header), content is drawn without structure tags. */
   private artifactDepth = 0;
 
-  constructor(readonly page: number, readonly height: number, private fonts: FontResources) {}
+  constructor(readonly page: number, readonly height: number, readonly fonts: FontResources) {}
 
   private y(top: number): number {
     return this.height - top;
@@ -239,6 +256,18 @@ export class Canvas {
   /** The name of the graphics state that lets through what the form says. */
   mask(form: Form, by: MaskBy): string {
     return this.fonts.mask(form, by);
+  }
+
+  translucent(form: Form): boolean {
+    return this.fonts.translucent(form);
+  }
+
+  single(form: Form): boolean {
+    return this.fonts.single(form);
+  }
+
+  repeat(form: Form, times: number, group: boolean): Form {
+    return this.fonts.repeat(form, times, group);
   }
 
   /** The name of a graphics state (opacity, blending), written once for the file. */

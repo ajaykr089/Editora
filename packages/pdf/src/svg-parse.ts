@@ -2,6 +2,7 @@
 
 import type { RGB } from './text.js';
 import type { XmlElement } from './xml.js';
+import { atan2, cos, hypot, sin, tan } from './steady.js';
 
 export type Matrix = [number, number, number, number, number, number];
 export type Style = Record<string, string>;
@@ -16,7 +17,7 @@ export const INHERITED = new Set([
   'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'paint-order', 'text-decoration',
   'text-align', 'line-height', 'white-space', 'color-interpolation-filters',
 ]);
-export const OWN = ['opacity', 'clip-path', 'display', 'stop-color', 'stop-opacity', 'filter', 'mask', 'transform', 'alignment-baseline', 'baseline-shift', 'overflow', 'mix-blend-mode', 'mask-type', 'flood-color', 'flood-opacity'];
+export const OWN = ['opacity', 'clip-path', 'display', 'stop-color', 'stop-opacity', 'filter', 'mask', 'transform', 'alignment-baseline', 'baseline-shift', 'overflow', 'mix-blend-mode', 'mask-type', 'flood-color', 'flood-opacity', 'lighting-color'];
 export const PROPERTIES = [...INHERITED, ...OWN];
 
 // ---- numbers, colours, transforms ---------------------------------------------------
@@ -84,11 +85,11 @@ export function parseTransform(value: string | undefined): Matrix {
       translate: () => [1, 0, 0, 1, a, b ?? 0],
       scale: () => [a, 0, 0, b ?? a, 0, 0],
       rotate: () => {
-        const turned: Matrix = [Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), 0, 0];
+        const turned: Matrix = [cos(turn), sin(turn), -sin(turn), cos(turn), 0, 0];
         return b === undefined ? turned : multiply(multiply([1, 0, 0, 1, b, c ?? 0], turned), [1, 0, 0, 1, -b, -(c ?? 0)]);
       },
-      skewx: () => [1, 0, Math.tan(turn), 1, 0, 0],
-      skewy: () => [1, Math.tan(turn), 0, 1, 0, 0],
+      skewx: () => [1, 0, tan(turn), 1, 0, 0],
+      skewy: () => [1, tan(turn), 0, 1, 0, 0],
     };
     out = multiply(out, next[kind.toLowerCase()]());
   }
@@ -179,26 +180,26 @@ export function arc(x: number, y: number, v: number[], toX: number, toY: number,
   if (!rx || !ry) return line(toX, toY);
   if (x === toX && y === toY) return undefined;
   const turn = (v[2] * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const [level, lift] = [cos(turn), sin(turn)];
   const [hx, hy] = [(x - toX) / 2, (y - toY) / 2];
-  const [px, py] = [cos * hx + sin * hy, -sin * hx + cos * hy];
+  const [px, py] = [level * hx + lift * hy, -lift * hx + level * hy];
   const grow = (px * px) / (rx * rx) + (py * py) / (ry * ry);
   if (grow > 1) [rx, ry] = [rx * Math.sqrt(grow), ry * Math.sqrt(grow)];
   const below = rx * rx * py * py + ry * ry * px * px;
   const scale = (v[3] === v[4] ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - below) / below));
   const [qx, qy] = [(scale * rx * py) / ry, (-scale * ry * px) / rx];
-  const [cx, cy] = [cos * qx - sin * qy + (x + toX) / 2, sin * qx + cos * qy + (y + toY) / 2];
-  const from = Math.atan2((py - qy) / ry, (px - qx) / rx);
-  let sweep = Math.atan2((-py - qy) / ry, (-px - qx) / rx) - from;
+  const [cx, cy] = [level * qx - lift * qy + (x + toX) / 2, lift * qx + level * qy + (y + toY) / 2];
+  const from = atan2((py - qy) / ry, (px - qx) / rx);
+  let sweep = atan2((-py - qy) / ry, (-px - qx) / rx) - from;
   if (v[4] && sweep < 0) sweep += 2 * Math.PI;
   if (!v[4] && sweep > 0) sweep -= 2 * Math.PI;
   const count = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9));
   const step = sweep / count;
-  const k = (4 / 3) * Math.tan(step / 4);
+  const k = (4 / 3) * tan(step / 4);
   const at = (angle: number, along: number): [number, number] => {
-    const ex = rx * (Math.cos(angle) - along * Math.sin(angle));
-    const ey = ry * (Math.sin(angle) + along * Math.cos(angle));
-    return [cos * ex - sin * ey + cx, sin * ex + cos * ey + cy];
+    const ex = rx * (cos(angle) - along * sin(angle));
+    const ey = ry * (sin(angle) + along * cos(angle));
+    return [level * ex - lift * ey + cx, lift * ex + level * ey + cy];
   };
   for (let index = 0; index < count; index += 1) {
     const start = from + index * step;
@@ -349,7 +350,7 @@ export function walker(outline: Command[]): { total: number; at(distance: number
   const parts: Array<{ from: number; length: number; x: number; y: number; toX: number; toY: number }> = [];
   let [x, y, startX, startY, total] = [0, 0, 0, 0, 0];
   const line = (toX: number, toY: number) => {
-    const size = Math.hypot(toX - x, toY - y);
+    const size = hypot(toX - x, toY - y);
     if (size > 0) parts.push({ from: total, length: size, x, y, toX, toY });
     total += size;
     [x, y] = [toX, toY];
@@ -360,7 +361,7 @@ export function walker(outline: Command[]): { total: number; at(distance: number
     else if (op === 'h') line(startX, startY);
     else {
       const [fromX, fromY] = [x, y];
-      const point = (a: number, b: number, c: number, d: number, t: number) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+      const point = (a: number, b: number, c: number, d: number, t: number) => (1 - t) * (1 - t) * (1 - t) * a + 3 * (1 - t) * (1 - t) * t * b + 3 * (1 - t) * t * t * c + t * t * t * d;
       for (let step = 1; step <= 24; step += 1) line(point(fromX, v[0], v[2], v[4], step / 24), point(fromY, v[1], v[3], v[5], step / 24));
     }
   }
@@ -369,7 +370,7 @@ export function walker(outline: Command[]): { total: number; at(distance: number
     at(distance) {
       const part = parts.find((one) => distance <= one.from + one.length) ?? parts[parts.length - 1];
       const share = (distance - part.from) / part.length;
-      return { x: part.x + (part.toX - part.x) * share, y: part.y + (part.toY - part.y) * share, angle: Math.atan2(part.toY - part.y, part.toX - part.x) };
+      return { x: part.x + (part.toX - part.x) * share, y: part.y + (part.toY - part.y) * share, angle: atan2(part.toY - part.y, part.toX - part.x) };
     },
   };
 }

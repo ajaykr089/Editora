@@ -3,6 +3,8 @@
  * colours look the same on any device in years to come.
  */
 
+import { pow } from './steady.js';
+
 const ascii = (text: string) => Array.from(text, (char) => char.charCodeAt(0));
 const u16 = (value: number) => [(value >> 8) & 0xff, value & 0xff];
 const u32 = (value: number) => [...u16(value >>> 16), ...u16(value)];
@@ -15,7 +17,7 @@ const PRIMARIES = { rXYZ: [0.43607, 0.22249, 0.01392], gXYZ: [0.38515, 0.71687, 
 const CURVE_POINTS = 1024;
 
 /** How sRGB numbers become light. */
-const light = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+const light = (value: number) => (value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4));
 
 export function srgbProfile(): string {
   const xyz = (values: number[]) => [...ascii('XYZ '), 0, 0, 0, 0, ...values.flatMap(fixed)];

@@ -457,13 +457,13 @@ function splitBox(box: Box, room: number, fonts: FontSet): [Box, Box | undefined
 const EPSILON = 0.01;
 
 /**
- * Break items into lines of at most `maxWidth`. In `preserve` mode spaces at
+ * Break items into lines of at most `maxWidth`, which may differ from line to line. In `preserve` mode spaces at
  * the start of a line are kept (code indentation), except after a wrap.
  * `justify` widens the spaces of every line that was wrapped until it is full.
  * `rtl` says that the paragraph runs right to left. `firstLine` is what the first line is shorter (or, with a hanging
  * indent, longer) by.
  */
-export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false, justify = false, rtl = false, firstLine = 0): Line[] {
+export function breakLines(source: Item[], maxWidth: number | ((line: number) => number), fonts: FontSet, preserve = false, justify = false, rtl = false, firstLine = 0): Line[] {
   const items = source.slice();
   const lines: Line[] = [];
   let line: Array<{ item: Item; index: number }> = [];
@@ -472,7 +472,7 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
   let afterNewline = true;
   /** Lines in a row that end in a hyphen the text does not have. */
   let hyphens = 0;
-  const lineWidth = () => (lines.length ? maxWidth : maxWidth - firstLine);
+  const lineWidth = () => (typeof maxWidth === 'number' ? maxWidth : maxWidth(lines.length)) - (lines.length ? 0 : firstLine);
   const hyphenWidths = new Map<RunStyle, number>();
   const hyphenWidth = (style: RunStyle) => {
     if (!hyphenWidths.has(style)) hyphenWidths.set(style, makeBox('-', style, fonts).width);
