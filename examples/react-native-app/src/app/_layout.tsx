@@ -13,6 +13,9 @@ import { BRANDS, useSettings } from '@/data/settings';
 /** On iOS 26 a swipe to the right anywhere on a page goes back. Where people drag things, only one from the edge does. */
 const DRAGS = { fullScreenGestureEnabled: false };
 
+/** Home lies below a screen that was opened by a link, so that there is always a way back. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   // Excel files that were shared the last time.
   useEffect(clearSharedFiles, []);
