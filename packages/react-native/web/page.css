@@ -37,6 +37,33 @@ editora-editor.editora-editor,
 .editora-content :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th) {
   unicode-bidi: plaintext;
 }
+/* The web editor's looks have a side of the screen. Here it is the side where the text begins (direction.ts). `:where`
+   lets the app's `.editora-content ul` win. */
+.editora-content :where(ul, ol) {
+  padding-left: 0;
+  padding-inline-start: 2em;
+}
+.editora-content :where(ul[data-type='checklist']) {
+  padding-inline-start: 0;
+}
+.editora-content :where(li[data-type='checklist-item']) {
+  padding-left: 0;
+  padding-inline-start: 2em;
+}
+.editora-content li[data-type='checklist-item']::before,
+.editora-content li[data-type='checklist-item']::after {
+  left: auto;
+  inset-inline-start: 0;
+}
+.editora-content :where(blockquote) {
+  padding-left: 0;
+  padding-inline-start: 1em;
+  border-left: 0;
+  border-inline-start: 4px solid #ddd;
+}
+.editora-theme-dark .editora-content :where(blockquote) {
+  border-inline-start-color: #3c3c3c;
+}
 .editora-content img {
   max-width: 100%;
   height: auto;
@@ -346,7 +373,9 @@ html.shared .editora-content figcaption {
 .editora-content[data-blank][data-placeholder]::before {
   content: attr(data-placeholder);
   float: left;
+  width: 100%;
   height: 0;
+  unicode-bidi: plaintext;
   color: var(--editora-muted, #71717a);
   pointer-events: none;
 }
@@ -364,20 +393,20 @@ html.shared .editora-content figcaption {
 /* A checklist item has its box there: the bar goes in front of the box. */
 /* So does the bar of a whole one. */
 .editora-content ul[data-type='checklist'].rte-track-block[data-track-change] {
-  margin-left: -10px;
-  padding-left: 7px;
-  border-left: 3px solid var(--rte-track-bar);
+  margin-inline-start: -10px;
+  padding-inline-start: 7px;
+  border-inline-start: 3px solid var(--rte-track-bar);
   box-shadow: none;
 }
 .editora-content li[data-type='checklist-item'].rte-track-block[data-track-change] {
-  margin-left: -10px;
-  padding-left: calc(2em + 7px);
-  border-left: 3px solid var(--rte-track-bar);
+  margin-inline-start: -10px;
+  padding-inline-start: calc(2em + 7px);
+  border-inline-start: 3px solid var(--rte-track-bar);
   box-shadow: none;
 }
 .editora-content li[data-type='checklist-item'].rte-track-block[data-track-change]::before,
 .editora-content li[data-type='checklist-item'].rte-track-block[data-track-change]::after {
-  left: 7px;
+  inset-inline-start: 7px;
 }
 /* Beside the table: inside, the background of the header row covers it. */
 .editora-content table.rte-track-block[data-track-change] {

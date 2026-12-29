@@ -1,3 +1,4 @@
+import { textDirection } from '../../react-native-viewer/src/parse';
 import { selectedTextBlocks } from '../../plugins/shared/blockPlacement';
 import { applyInlineStyle } from '../../plugins/shared/inlineStyle';
 import type { TextAlign } from '../src/protocol';
@@ -73,7 +74,7 @@ export function alignmentAt(content: HTMLElement, start: Element | null): TextAl
     const { textAlign } = element.style;
     if (textAlign) return /^(left|center|right|justify)$/.test(textAlign) ? (textAlign as TextAlign) : null;
   }
-  return start && (getComputedStyle(start).direction === 'rtl' ? 'right' : 'left');
+  return start && ((textDirection(start.textContent!) ?? getComputedStyle(start).direction) === 'rtl' ? 'right' : 'left');
 }
 
 /** Of the selected paragraphs. null leaves them to the side their text runs from. */

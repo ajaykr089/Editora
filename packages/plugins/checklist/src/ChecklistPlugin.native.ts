@@ -551,7 +551,9 @@ export const ChecklistPlugin = (): Plugin => {
 
           const rect = checklistItem.getBoundingClientRect();
           const clickX = event.clientX - rect.left;
-          const isCheckboxArea = clickX < 32;
+          // Where the stylesheet draws the box: at the left, or at the right of a list that runs from there.
+          const boxLeft = parseFloat(getComputedStyle(checklistItem, '::before').left) || 0;
+          const isCheckboxArea = clickX >= boxLeft - 8 && clickX < boxLeft + 32;
 
           if (!isCheckboxArea) return;
 

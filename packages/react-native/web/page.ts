@@ -24,6 +24,7 @@ import { Comments, keepCaret } from './comments';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
 import { Crop } from './crop';
+import { followText } from './direction';
 import { mediaIn, watchUrl } from './media';
 import { Player } from './player';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
@@ -341,6 +342,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   });
   content.addEventListener('focus', queueState);
   content.addEventListener('blur', queueState);
+  followText(content);
   // Tracking that starts with the editor is switched on a moment after it is ready, without an event.
   new MutationObserver(queueState).observe(content, { attributes: true, attributeFilter: ['data-track-changes'] });
   content.addEventListener('compositionstart', () => {
