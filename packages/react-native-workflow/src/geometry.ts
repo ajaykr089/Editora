@@ -101,12 +101,61 @@ export function labelPlacement(route: readonly Point[], preferLevel = false): Po
   const y = (a.y + b.y) / 2;
   return isLevel ? { x: Math.round(x), y: Math.round(y - 28), align: 'center' } : { x: Math.round(x + 12), y: Math.round(y - 8), align: 'start' };
 }
+/** Beside the middle of a round line, on the side it bends away from. */
+export const labelOf = (route: readonly Point[]): Point & { align: 'center' | 'start' } => {
+  const half = route.length >> 1;
+  const [a, b, { x, y }] = [route[half - 1], route[half + 1], route[half]];
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  if (Math.abs(dy) < 0.05 * Math.abs(dx)) return { x, y: y - 28, align: 'center' };
+  if (Math.abs(dy) > 4 * Math.abs(dx)) return { x: x + 12, y: y - 8, align: 'start' };
+  return { x: x + 10, y: dx * dy > 0 ? y - 24 : y + 6, align: 'start' };
+};
 /** How far a point is from a line. */
 export function fromRoute({ x, y }: Point, route: readonly Point[]): number {
   let near = Infinity;
-  for (let at = 1; at < route.length; at += 1) near = Math.min(near, away({ x, y }, bounds([route[at - 1], route[at]])));
+  for (let at = 1; at < route.length; at += 1) {
+    const [a, b] = [route[at - 1], route[at]];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const part = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    near = Math.min(near, Math.hypot(x - a.x - part * dx, y - a.y - part * dy));
+  }
   return near;
 }
+
+/** A line without corners: it leaves and arrives in the directions of `from` to `out` and `into` to `to`. */
+export interface Curve {
+  from: Point;
+  out: Point;
+  into: Point;
+  to: Point;
+}
+/** The same way as a line with corners, but round. */
+export function curveOf(route: readonly Point[]): Curve {
+  const [from, to] = [route[0], route[route.length - 1]];
+  const way = (a: Point, b: Point): Point => {
+    const far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: (b.x - a.x) / far, y: (b.y - a.y) / far };
+  };
+  const [leaves, arrives] = [way(from, route[1]), way(route[route.length - 2], to)];
+  const turn = leaves.x * arrives.x + leaves.y * arrives.y;
+  /** How far the line goes that way, seen from one of its ends. */
+  const reach = (end: Point, { x, y }: Point) => Math.max(...route.map((point) => (point.x - end.x) * x + (point.y - end.y) * y));
+  // Around something, a curve has to pull further than it gets. At a right angle, a short one would look broken.
+  const pull = (far: number) => (turn < -0.5 ? (far * 4) / 3 : turn < 0.5 ? Math.max(40, far * 0.55) : far * 0.55);
+  const [a, b] = [pull(reach(from, leaves)), pull(reach(to, { x: -arrives.x, y: -arrives.y }))];
+  return { from, out: { x: from.x + leaves.x * a, y: from.y + leaves.y * a }, into: { x: to.x - arrives.x * b, y: to.y - arrives.y * b }, to };
+}
+/** Points on a curve, `count` parts apart. */
+export function along({ from, out, into, to }: Curve, count = 16): Point[] {
+  return Array.from({ length: count + 1 }, (_, index) => {
+    const t = index / count;
+    const [a, b, c, d] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3];
+    return { x: a * from.x + b * out.x + c * into.x + d * to.x, y: a * from.y + b * out.y + c * into.y + d * to.y };
+  });
+}
+const cut = (value: number) => Math.round(value * 100) / 100;
+/** For the `d` of an SVG path. */
+export const pathOf = ({ from, out, into, to }: Curve): string => `M${cut(from.x)} ${cut(from.y)}C${[out, into, to].map(({ x, y }) => `${cut(x)} ${cut(y)}`).join(' ')}`;
 
 /** Cuts a strip into dashes: never more than `most`, however long it is. */
 export function dashes(strip: Rect, least = 10, most = 40): Rect[] {

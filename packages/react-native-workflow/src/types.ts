@@ -57,6 +57,15 @@ export interface WorkflowNote {
   width?: number;
   height?: number;
   text: string;
+  /**
+   * A group: a frame around these steps, with `text` as its title. It is kept as a note, for the web builder keeps notes
+   * with all that is in them, and shows this one at the same place. A step is in one group at most.
+   */
+  steps?: string[];
+  /** The group is drawn as one card, and what is in it is hidden. */
+  folded?: boolean;
+  /** The color of a group. */
+  tone?: WorkflowTone;
 }
 export interface WorkflowGraph {
   nodes: WorkflowNode[];

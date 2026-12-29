@@ -66,6 +66,21 @@ export interface WorkflowLabels {
   line: string;
   note: string;
 
+  oneStep: string;
+  group: string;
+  /** "Group: {title}" */
+  groupIs: string;
+  ungroup: string;
+  leaveGroup: string;
+  fold: string;
+  unfold: string;
+  rename: string;
+  groupName: string;
+  selectSteps: string;
+  /** "Grouped: {count}" */
+  grouped: string;
+  chooseStep: string;
+
   back: string;
   stepName: string;
   outputs: string;
@@ -203,6 +218,18 @@ export const LABELS: WorkflowLabels = {
   line: 'Line',
   note: 'Note',
 
+  oneStep: '1 step',
+  group: 'Group',
+  groupIs: 'Group: {title}',
+  ungroup: 'Ungroup',
+  leaveGroup: 'Take out of group',
+  fold: 'Fold group',
+  unfold: 'Open group',
+  rename: 'Rename',
+  groupName: 'Name of the group',
+  selectSteps: 'Select steps',
+  grouped: 'Grouped: {count}',
+  chooseStep: 'Choose a step to see its settings.',
   back: 'Back',
   stepName: 'Step name',
   outputs: 'Outputs',

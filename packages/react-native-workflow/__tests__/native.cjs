@@ -64,6 +64,7 @@ const setKeyboard = (height) => act(async () => { for (const run of [...(height 
 const Dimensions = { get: () => ({ width: 400, height: text.height, scale: 2, fontScale: text.scale }), addEventListener: (name, run) => { text.on.add(run); return { remove: () => text.on.delete(run) }; } };
 const setTextSize = (scale) => act(async () => { text.scale = scale; for (const run of [...text.on]) run({ window: Dimensions.get() }); });
 const reactNative = {
+  PixelRatio: { get: () => 3 },
   Dimensions, StatusBar: { currentHeight: 24 }, Platform: { OS: 'android' }, Pressable, TextInput, Modal, BackHandler, Switch: ({ value, thumbColor }) => h('i', { 'data-on': value, 'data-knob': thumbColor }), KeyboardAvoidingView: View, ScrollView: React.forwardRef((props, ref) => h(View, { ...props, ref, accessibilityRole: props.horizontal ? 'row' : undefined })), Keyboard: { dismiss() {}, addListener: (name, run) => { const list = name === 'keyboardDidShow' ? shown : hidden; list.push(run); return { remove: () => list.splice(list.indexOf(run), 1) }; } },
   View, Text: React.forwardRef(({ children, style, testID }, ref) => h('b', { ref, 'data-align': style?.textAlign, 'data-testid': testID }, children)), I18nManager: { isRTL: false }, useColorScheme: () => 'light',
   Animated: { View, Value, add: math((a, b) => a + b), subtract: math((a, b) => a - b), multiply: math((a, b) => a * b), divide: math((a, b) => a / b), timing: (value, { toValue }) => ({ start(done) { value.timer = setTimeout(() => act(() => { value.now = toValue; done({ finished: true }); }), 1); } }) },
@@ -75,9 +76,16 @@ reactNative.FlatList = ({ data, renderItem, keyExtractor, ListEmptyComponent }) 
 const states = new Set();
 reactNative.AppState = { addEventListener: (name, run) => { states.add(run); return { remove: () => states.delete(run) }; } };
 const setAppState = (state) => act(async () => { for (const run of [...states]) run(state); });
+/** `reactNative.svg` is what a picture gives, and what it was asked for. */
+class SvgXml extends React.Component {
+  componentDidMount() { const { ref } = this.props.override ?? {}; if (ref) ref.current = { toDataURL: (done, size) => { reactNative.svg.asked.push({ ...size, view: this.props.override.width }); done(reactNative.svg.data); } }; }
+  // As the real one: what is in `override` counts, and nothing else then.
+  render() { const { width } = this.props.override ?? this.props; return h('i', { 'data-xml': this.props.xml, 'data-width': width }); }
+}
+const svg = { SvgXml, Svg: ({ children, viewBox }) => h('i', { 'data-box': viewBox }, children), Path: ({ d }) => h('i', { 'data-path': d }) };
 const load = Module._load;
 Module._load = function (request, ...rest) {
-  return request === 'react-native' ? reactNative : request === 'react-native-svg' ? { SvgXml: ({ xml }) => h('i', { 'data-xml': xml }) } : load.call(this, request, ...rest);
+  return request === 'react-native' ? reactNative : request === 'react-native-svg' ? svg : load.call(this, request, ...rest);
 };
 const settle = (time = 30) => act(() => new Promise((resolve) => setTimeout(resolve, time)));
 /** A finger on a canvas, whose corner is at 10, 100 on the screen. Another finger is somewhere else all the time. */

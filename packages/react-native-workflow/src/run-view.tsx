@@ -23,7 +23,7 @@ export interface WorkflowRunStepProps {
   resume: (result?: WorkflowStepResult) => void;
   theme: WorkflowTheme;
 }
-export interface WorkflowRunViewProps extends Pick<WorkflowCanvasProps, 'graph' | 'stepTypes' | 'renderNode' | 'renderIcon' | 'nodeSize' | 'minZoom' | 'maxZoom' | 'theme' | 'minimap' | 'onViewportChange'> {
+export interface WorkflowRunViewProps extends Pick<WorkflowCanvasProps, 'graph' | 'stepTypes' | 'renderNode' | 'renderIcon' | 'renderCurve' | 'nodeSize' | 'minZoom' | 'maxZoom' | 'theme' | 'minimap' | 'onViewportChange'> {
   run: WorkflowRun | null | undefined;
   /** Steps that wait for an answer. */
   waiting?: readonly string[];
@@ -234,7 +234,7 @@ const PENDING: WorkflowRunStep = { status: 'pending' };
 
 /** How a run went, or goes: the way it took on the canvas, and for each step its status, time, output and logs. */
 export function WorkflowRunView(props: WorkflowRunViewProps) {
-  const { graph, run: raw, waiting: given = NOBODY, stepTypes, error, onRerun, onRunFrom, onCancel, onEdit, onResume, onOutputAction, runs = [], onShowRun, onRemoveRun, renderStep, renderNode, renderIcon, nodeSize, minZoom, maxZoom, minimap, onViewportChange, theme: look, labels, insets = {}, style, testID } = props;
+  const { graph, run: raw, waiting: given = NOBODY, stepTypes, error, onRerun, onRunFrom, onCancel, onEdit, onResume, onOutputAction, runs = [], onShowRun, onRemoveRun, renderStep, renderNode, renderIcon, renderCurve, nodeSize, minZoom, maxZoom, minimap, onViewportChange, theme: look, labels, insets = {}, style, testID } = props;
   const theme = themeOf(look, useColorScheme());
   const words = useSame({ ...LABELS, ...labels });
   const waiting = useSame(given);
@@ -424,6 +424,7 @@ export function WorkflowRunView(props: WorkflowRunViewProps) {
           onOpen={({ kind, ids: [step] }) => kind === 'step' && run && setShown({ kind: 'step', id: step })}
           renderNode={renderNode}
           renderIcon={renderIcon}
+          renderCurve={renderCurve}
           nodeSize={nodeSize}
           minZoom={minZoom}
           maxZoom={maxZoom}

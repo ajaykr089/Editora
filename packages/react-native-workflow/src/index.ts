@@ -1,5 +1,5 @@
 export { WorkflowCanvas } from './canvas';
-export type { WorkflowCanvasProps, WorkflowCanvasRef } from './canvas';
+export type { RenderWorkflowCurve, WorkflowCanvasProps, WorkflowCanvasRef, WorkflowCurve } from './canvas';
 export type { RenderWorkflowIcon, WorkflowNodeInfo } from './card';
 export { WorkflowEditor } from './editor';
 export type { WorkflowEditorProps } from './editor';
@@ -14,6 +14,8 @@ export type { WorkflowPaletteProps } from './palette';
 export type { WorkflowRunLook, WorkflowRunStatus } from './run';
 export { WorkflowRunView } from './run-view';
 export type { WorkflowRunStepProps, WorkflowRunViewProps } from './run-view';
+export { workflowToSvg } from './picture';
+export type { WorkflowPictureOptions } from './picture';
 export { createWorkflowRuns, useWorkflowRuns } from './runs';
 export type {
   WorkflowRunList, WorkflowRunner, WorkflowRunOutcome, WorkflowRunRecord, WorkflowRuns, WorkflowRunsOptions, WorkflowRunStart, WorkflowRunStorage, WorkflowStepContext, WorkflowStepHandler, WorkflowStepResult,
