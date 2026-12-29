@@ -5,14 +5,25 @@
     "scheme": "sitebook",
     "version": "1.0.0",
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": { "supportsTablet": true, "bundleIdentifier": "dev.editorakit.sitebook" },
-    "android": { "package": "dev.editorakit.sitebook" },
+    "android": {
+      "package": "dev.editorakit.sitebook",
+      "versionCode": 1,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-android.png",
+        "monochromeImage": "./assets/icon-android-one-color.png",
+        "backgroundColor": "#0f766e"
+      }
+    },
     "extra": { "supportsRTL": true },
     "plugins": [
       "expo-router",
       "expo-localization",
       "expo-sqlite",
+      ["expo-splash-screen", { "image": "./assets/icon-android.png", "imageWidth": 280, "backgroundColor": "#0f766e" }],
       ["expo-image-picker", { "photosPermission": "To add photos to a report.", "cameraPermission": "To take photos for a report.", "microphonePermission": false }]
     ]
   }
