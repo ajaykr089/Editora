@@ -7,9 +7,10 @@ const FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/2
 const CHROME = 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
 const LINE = 'The <b>bold</b> end';
 
-let userAgent: ReturnType<typeof vi.spyOn>;
+const actAsFirefox = () => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(FIREFOX);
+let userAgent: ReturnType<typeof actAsFirefox>;
 beforeEach(() => {
-  userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(FIREFOX);
+  userAgent = actAsFirefox();
 });
 afterEach(() => {
   userAgent.mockRestore();
