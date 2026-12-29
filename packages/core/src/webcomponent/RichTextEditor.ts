@@ -1467,6 +1467,11 @@ export class RichTextEditorElement extends ElementBase {
       if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
         this.pendingHistorySnapshot = null;
       } else if (this.contentElement) {
+        // Dragging text, WebKit announces the drop before it reports the deletion: record that one now, or Undo
+        // could never bring the text back to where it was.
+        if (event.inputType === 'insertFromDrop' && this.pendingHistorySnapshot?.inputType === 'deleteByDrag') {
+          this.recordInputHistory(this.contentElement.innerHTML);
+        }
         this.pendingHistorySnapshot = {
           beforeHTML: this.contentElement.innerHTML,
           inputType: event.inputType || null,

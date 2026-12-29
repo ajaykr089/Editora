@@ -516,6 +516,11 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       // A paste inserts through execCommand, which WebKit reports as typed text: keep the paste's own snapshot.
       if (pasteInProgressRef.current) return;
 
+      // Dragging text, WebKit announces the drop before it reports the deletion: record that one now, or Undo
+      // could never bring the text back to where it was.
+      if (inputType === 'insertFromDrop' && pendingHistorySnapshotRef.current?.inputType === 'deleteByDrag') {
+        recordNativeInputHistory(contentRef.current, contentRef.current.innerHTML);
+      }
       pendingHistorySnapshotRef.current = {
         beforeHTML: contentRef.current.innerHTML,
         inputType,

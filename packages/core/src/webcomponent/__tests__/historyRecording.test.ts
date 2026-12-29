@@ -54,6 +54,25 @@ describe('<editora-editor> reports changes to the history', () => {
     delete (window as any).execEditorCommand;
   });
 
+  it('records both halves of a drag when the drop is announced before the deletion is reported', async () => {
+    const { content } = await mount();
+    content.innerHTML = '<p>one two</p><p>x</p>';
+    const send = (type: string, inputType: string) =>
+      content.dispatchEvent(new InputEvent(type, { inputType, bubbles: true, cancelable: type === 'beforeinput' }));
+
+    send('beforeinput', 'deleteByDrag');
+    content.innerHTML = '<p>one</p><p>x</p>';
+    send('beforeinput', 'insertFromDrop');
+    content.innerHTML = '<p>one</p><p>x two</p>';
+    send('input', 'deleteByDrag');
+    send('input', 'insertFromDrop');
+
+    expect(record.mock.calls.map((call) => [call[1], call[2]])).toEqual([
+      ['<p>one two</p><p>x</p>', '<p>one</p><p>x</p>'],
+      ['<p>one</p><p>x</p>', '<p>one</p><p>x two</p>'],
+    ]);
+  });
+
   it('records a join the editor makes itself in Firefox as one step', async () => {
     const { content } = await mount();
     content.innerHTML = '<h2>One</h2><p>Two <b>bold</b> end</p>';
