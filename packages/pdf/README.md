@@ -49,7 +49,9 @@ content out itself, as text.
 - Bookmarks from the headings, and links to `#anchors` that go to the heading whose anchor matches (as GitHub makes
   them: `#getting-started` for "Getting started!", `#notes-1` for a second "Notes").
 - Headers and footers with page numbers.
-- The same input always gives the same bytes, unless you pass `date`.
+- The same input gives the same bytes on every run, unless you pass `date`. Layout, text and tags are also the same in
+  every browser and in Node, but browsers compress a little differently; pass `compress: false` when files made in
+  different browsers must match byte for byte.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
@@ -311,7 +313,7 @@ too long.
 | `header`, `footer`, `pageNumbers` | | See Headers and footers |
 | `bookmarks` | `true` | Bookmarks from the headings |
 | `pause` | none | Called between blocks and pages. Return a promise to let the page draw during a long document |
-| `compress` | `true` | `false` writes readable content streams, for debugging |
+| `compress` | `true` | `false` writes readable content streams, for debugging or for identical bytes in every browser |
 
 ## CLI
 
