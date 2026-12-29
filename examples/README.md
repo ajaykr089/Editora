@@ -29,6 +29,13 @@ npm install
 npm run dev
 ```
 
+### Mobile apps
+
+| App | What it shows |
+| --- | --- |
+| [`react-native-app/`](react-native-app/) | Sitebook, an app made with 15 React Native packages: reports with photos, AI corrections, signatures, PDF, chat, a plan, tables and charts. Expo SDK 58, runs in Expo Go |
+| [`react-native-expo/`](react-native-expo/) | The rich text editor alone, with Expo |
+
 ### 1. Basic React Example (`basic/`)
 Simple React editor setup with essential plugins. Great for getting started with Editora in React applications.
 

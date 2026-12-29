@@ -11,22 +11,22 @@
     "bundle": "expo export --platform ios --platform android --output-dir .expo/bundle"
   },
   "dependencies": {
-    "@editora/react-native": "^0.2.1",
-    "@editora/react-native-ai-review": "^0.1.3",
-    "@editora/react-native-charts": "^0.1.0",
+    "@editora/react-native": "^0.3.0",
+    "@editora/react-native-ai-review": "^0.1.4",
+    "@editora/react-native-charts": "^0.2.0",
     "@editora/react-native-composer": "^0.1.1",
-    "@editora/react-native-data-grid": "^0.1.0",
-    "@editora/react-native-document-preview": "^0.1.1",
-    "@editora/react-native-documents": "^0.1.3",
-    "@editora/react-native-drafts": "^0.1.1",
+    "@editora/react-native-data-grid": "^0.1.1",
+    "@editora/react-native-document-preview": "^0.1.3",
+    "@editora/react-native-documents": "^0.2.1",
+    "@editora/react-native-drafts": "^0.2.0",
     "@editora/react-native-icons": "^0.1.3",
     "@editora/react-native-markdown": "^0.2.0",
-    "@editora/react-native-signature": "^0.1.0",
-    "@editora/react-native-sortable": "^0.1.0",
-    "@editora/react-native-ui": "^0.2.1",
+    "@editora/react-native-signature": "^0.2.0",
+    "@editora/react-native-sortable": "^0.1.1",
+    "@editora/react-native-ui": "^0.3.0",
     "@editora/react-native-viewer": "^0.2.1",
-    "@editora/react-native-workflow": "^0.1.0",
-    "@editora/workflow": "^0.3.2",
+    "@editora/react-native-workflow": "^0.2.0",
+    "@editora/workflow": "^0.3.3",
     "@react-native-community/netinfo": "12.0.1",
     "expo": "~58.1.5",
     "expo-asset": "~58.0.21",
@@ -39,8 +39,10 @@
     "expo-localization": "~58.0.5",
     "expo-router": "~58.1.2",
     "expo-sharing": "~58.0.25",
+    "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -52,5 +54,14 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
+  },
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-worklets"
+      ]
+    }
   }
 }

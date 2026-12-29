@@ -65,14 +65,18 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | core | A paragraph joined to a heading with Backspace keeps its size and color as a `style` in the HTML (`font-size: 16px; color: rgb(51, 51, 51)`), on the web as well: small text in the heading, and a color that is wrong in the other mode | middle |
 | react-native, viewer | A table in Arabic text still begins on the left | middle |
 | documents | `expo` takes about 35 ms of each start on an emulator | low |
+| documents | It doubled in size with version 0.2.1: formulas, AVIF pictures and fonts are loaded even if no document has them | middle |
 
 ## Not the packages, but good to know
 
 - iOS 26 lets a screen run on below its header. An editor, a chat or a board scrolls by itself and is hidden there. `src/SolidHeader.tsx` gives them a solid header.
 - With packages from outside of the app folder, an `import()` fails while developing. `metro.config.js` turns that off.
-- When the app is started by a link to a screen, there may be no screen to go back to.
+- When the app is started by a link to a screen, there is no screen to go back to, unless the layout names one: `unstable_settings = { anchor: "(tabs)" }`.
 - A final bundle without `--source-maps` is 1 MB larger, as Hermes then keeps its debug details inside.
 - A phone number or another code that is read from left to right needs `\u2066` before and `\u2069` after it in a page from right to left.
+- npm adds the optional extras of `expo-router` in their newest versions (`react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`). Those of today do not fit SDK 58, and an Android build stops with "Define WORKLETS_STABLE_API_TARGET". The app uses none of them, so `package.json` leaves them out of the build. If you want them, install them with `npx expo install` and take them out of that list.
+- In Expo Go it cannot be seen that dark mode needs `expo-system-ui` in an app of its own.
+- The C++ parts of an Android build keep the names of the folders they were built in, so with the name of the person's account. For a build that is given to others, add `cppFlags "-ffile-prefix-map=...=/src"` to `externalNativeBuild` of the app, or build it on a server.
 
 ## How each package was to use
 
@@ -105,10 +109,13 @@ Measured on 2026-12-29 with all packages in one app, in its final form. Emulator
 | Loading the code at the start, iPhone simulator | | 0.9 to 1.1 s, of which all Editora packages 0.35 s |
 | Loading the code at the start, Android 12 emulator without a graphics chip | 1.6 to 2 s | 0.8 to 1 s, once 1.5 s; the Editora packages 0.33 to 0.48 s |
 
+With the PDF package of 29 December (formulas, AVIF pictures, fonts), which came in after this was measured, `documents` grew from 0.48 to 1.08 MB, and the code of the app to 8.6 MB again.
+
 The largest part of the start is `expo-router`, with about 0.4 s. The largest parts of the size are the PDF viewer (2.6 MB, only if `document-preview` is used) and the editor's page (0.7 MB).
 
 ## Checked, and not checked
 
 - Right to left: all 13 pages on Android, the main ones on the iPhone.
 - Screen readers: the names, roles and states that the pages hand over, on Android and on the iPhone. **Nobody has listened to TalkBack or VoiceOver yet**: they do not run on the emulator and the simulator used.
+- The Android build: on an emulator.
 - Real phones: none yet.
