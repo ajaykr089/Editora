@@ -1,6 +1,6 @@
 // Selected cells, editing, copy and paste, undo, refused saves.
 const { test } = require('node:test');
-const { React, DataGrid, useDataGrid, applyChanges, act, assert, h, inOwnTime, native, phoneIs, scrolled, keyboard, rest, render, find, settle, flat, tap } = require('./harness.cjs');
+const { React, DataGrid, useDataGrid, applyChanges, act, assert, h, inOwnTime, native, phoneIs, scrolled, keyboard, rest, render, find, settle, scroll, flat, tap } = require('./harness.cjs');
 const { useState } = React;
 
 const columns = [
@@ -369,6 +369,25 @@ test('the row under the keyboard comes above it', async () => {
   const [, to] = scrolled.at(-1);
   // 400 points to the keyboard, 44 of them titles: the row ends there.
   assert.equal(to.y, 13 * 44 - (400 - 44));
+});
+
+test('the row that is written in stays in view when the page gets smaller for the keyboard', async () => {
+  const many = Array.from({ length: 50 }, (_, index) => ({ id: index, name: `m${index}`, count: index }));
+  await open({ given: many });
+  await run((cells) => cells.select(at(12, 'count')));
+  await run((cells) => cells.edit());
+  await rest();
+  scrolled.length = 0;
+  await act(async () => find('g').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } } }));
+  await rest();
+  // 300 points are left, 44 of them titles: the row ends there.
+  assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
+  // iOS stops halfway while the page still moves: once more after that.
+  await scroll('g-rows', { y: 100 });
+  scrolled.length = 0;
+  await settle();
+  await settle();
+  assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
 });
 
 test('keys: arrows move, a letter replaces, delete clears, a paste is pasted', async () => {
