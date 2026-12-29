@@ -108,6 +108,12 @@ afterEach(async () => {
   fields = {};
 });
 
+const atStart = Object.keys(require.cache);
+test('what reads PDF and Word files is not loaded with the app', () => {
+  assert.ok(atStart.some((file) => file.endsWith('PdfView.js')));
+  assert.deepEqual(atStart.filter((file) => /\.generated\.js$|react-native-documents/.test(file)), []);
+});
+
 test('a PDF file goes to the page in parts, and its pages, contents and links work', async () => {
   const details = [];
   const pages = [];
