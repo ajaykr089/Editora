@@ -89,6 +89,8 @@ cd android
 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
+After a change in a linked package (see below), add `:app:createBundleReleaseJsAndAssets --rerun` before `:app:assembleRelease`: Gradle does not notice it and would build with the old code.
+
 The file is `android/app/build/outputs/apk/release/app-release.apk`. The `android` folder is made from `app.json` and is not kept in Git.
 
 It is signed with the test key that comes with Expo, which everybody has. That is fine to try the app. For an app of your own, [make a key and keep it secret](https://docs.expo.dev/app-signing/local-credentials/), or let EAS Build do it.
