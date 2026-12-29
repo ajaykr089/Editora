@@ -28,9 +28,14 @@ export const darkTheme: SignatureTheme = {
 
 export type SignatureMode = 'light' | 'dark';
 
-export function useSignatureTheme(mode?: SignatureMode, theme?: Partial<SignatureTheme>): SignatureTheme {
+/** For what the phone draws itself: its keyboard and its questions. */
+export function useMode(mode?: SignatureMode): SignatureMode {
   const scheme = useColorScheme();
-  const dark = (mode ?? scheme) === 'dark';
+  return (mode ?? scheme) === 'dark' ? 'dark' : 'light';
+}
+
+export function useSignatureTheme(mode?: SignatureMode, theme?: Partial<SignatureTheme>): SignatureTheme {
+  const dark = useMode(mode) === 'dark';
   return useMemo(() => {
     const given = Object.entries(theme ?? {}).filter(([, value]) => value !== undefined);
     return { ...(dark ? darkTheme : lightTheme), ...(Object.fromEntries(given) as Partial<SignatureTheme>) };

@@ -105,6 +105,8 @@ export function signedContract(html: string, drawing: Drawing) {
 }
 ```
 
+`<SignatureField />` lets people type their name, and the function `toPng` throws for that. With a field, use `toPng` of its ref: see [Typed names](#typed-names).
+
 This puts a picture of a signature into the file. It is not a digital signature with a certificate, and this package gives no legal advice. Each point keeps the time it was drawn, in case you need to store how it was signed.
 
 ## Tools
@@ -173,6 +175,8 @@ export function DrawOrType({ onPicture }: { onPicture: (png: string | null) => v
   );
 }
 ```
+
+`<SignatureField />` and `<Signature />` have `toPng()` on their ref too, for a form or a signature that was saved: `await field.current?.toPng({ trim: true })`.
 
 `toPng()` of the pad paints drawn and typed signatures. The function `toPng(drawing)` throws for a typed name, because it needs the fonts of the phone. With `trim`, a little more space is left around it than around a drawing, because the size of the letters depends on the font. The name is written in Snell Roundhand on iOS and in the phone's handwriting font on Android; set `theme.signatureFont` for one of your own.
 
@@ -253,6 +257,7 @@ if (drawing) writeFileSync('signature.png', toPngBytes(drawing, { width: 1200, b
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a line to the right away from a `<SignaturePad />` on the page. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then. `<SignatureField />` signs in a window of its own and does not need it.
 - An Android phone with gesture navigation takes a swipe from the edge of the screen as "back". When it starts on the pad, the pad stops that "back" and drops what little was drawn, so nobody leaves the page while signing. A second swipe right after it does go back. For a pad in a Modal of your own, ask in `onRequestClose`: `onRequestClose={() => isStrayBack() || close()}`. `<SignatureField />` does.
 - In an iOS sheet that can be pulled down (`presentationStyle` `pageSheet` or `formSheet`), a quick line straight down is taken by the sheet. Use a full-screen Modal for signing. `<SignatureField />` does.
 - The pressure of a pen is used on iOS. React Native keeps it to itself on Android, so the width follows the speed there, as it does for a finger.

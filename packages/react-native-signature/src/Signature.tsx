@@ -1,42 +1,15 @@
-import { memo } from 'react';
-import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path, Text as SvgText } from 'react-native-svg';
-import { frameOf, isEmpty } from './drawing';
-import { NAME_LINE, sizeOfName, wholesOf, type Drawing, type Stroke } from './model';
-import { pathOf } from './outline';
+import { forwardRef, useImperativeHandle } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg from 'react-native-svg';
+import { frameOf, type PngOptions } from './drawing';
+import { fontOf, Ink } from './Ink';
+import { isEmpty, type Drawing } from './model';
 import { useSignatureTheme, type SignatureMode, type SignatureTheme } from './theme';
+import { usePainter } from './usePainter';
 
-// A finished stroke never changes, so its shape is worked out once.
-const paths = new WeakMap<Stroke, string>();
-function pathFor(stroke: Stroke): string {
-  let path = paths.get(stroke);
-  if (path === undefined) paths.set(stroke, (path = pathOf(stroke)));
-  return path;
-}
-
-interface LineProps { all: readonly Stroke[]; ink: string }
-const Line = memo(
-  function Line({ all, ink }: LineProps) {
-    return <Path d={all.map(pathFor).join('')} fill={all[0].color ?? ink} fillOpacity={all[0].opacity ?? 1} />;
-  },
-  (last: LineProps, next: LineProps) => last.ink === next.ink && last.all.length === next.all.length && last.all.every((stroke, i) => stroke === next.all[i]),
-);
-
-export const fontOf = (theme: SignatureTheme): string => theme.signatureFont ?? (Platform.OS === 'ios' ? 'Snell Roundhand' : 'cursive');
-
-/** What a drawing consists of, for inside an `<Svg>`. */
-export function Ink({ drawing, ink, font }: { drawing: Drawing; ink: string; font: string }) {
-  const text = drawing.typed?.text.trim();
-  return (
-    <>
-      {wholesOf(drawing.strokes).map((all, i) => <Line key={i} all={all} ink={ink} />)}
-      {text ? (
-        <SvgText x={drawing.width / 2} y={drawing.height * NAME_LINE} textAnchor="middle" fontFamily={font} fontSize={sizeOfName(text, drawing.width, drawing.height).size} fill={drawing.typed?.color ?? ink}>
-          {text}
-        </SvgText>
-      ) : null}
-    </>
-  );
+export interface SignatureHandle {
+  /** A `data:` address, or `null` when it is empty. Unlike the function `toPng`, it also paints a typed name. */
+  toPng(options?: PngOptions): Promise<string | null>;
 }
 
 export interface SignatureProps {
@@ -53,8 +26,10 @@ export interface SignatureProps {
 }
 
 /** Shows a finished signature or drawing, sharp at every size. It fills the width it gets and keeps its shape. */
-export function Signature({ drawing, trim, color, mode, theme, style, accessibilityLabel, testID }: SignatureProps) {
+export const Signature = forwardRef<SignatureHandle, SignatureProps>(function Signature({ drawing, trim, color, mode, theme, style, accessibilityLabel, testID }, handle) {
   const look = useSignatureTheme(mode, theme);
+  const { paint, element } = usePainter(look);
+  useImperativeHandle(handle, () => ({ toPng: (options) => paint(drawing, options) }), [drawing, paint]);
   if (!drawing || isEmpty(drawing)) return null;
   const { x, y, width, height } = frameOf(drawing, { trim });
   const name = drawing.typed?.text.trim();
@@ -64,6 +39,7 @@ export function Signature({ drawing, trim, color, mode, theme, style, accessibil
       <Svg width="100%" height="100%" viewBox={`${x} ${y} ${width} ${height}`}>
         <Ink drawing={drawing} ink={color ?? look.ink} font={fontOf(look)} />
       </Svg>
+      {element}
     </View>
   );
-}
+});

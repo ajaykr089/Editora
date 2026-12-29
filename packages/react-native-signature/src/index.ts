@@ -3,7 +3,7 @@ export type { SignatureControl, SignaturePadHandle, SignaturePadProps, Signature
 export { SignatureField } from './SignatureField';
 export type { SignatureFieldProps } from './SignatureField';
 export { Signature } from './Signature';
-export type { SignatureProps } from './Signature';
+export type { SignatureHandle, SignatureProps } from './Signature';
 export { isStrayBack } from './back';
 export { darkTheme, lightTheme } from './theme';
 export type { SignatureLabels, SignatureMode, SignatureTheme } from './theme';
