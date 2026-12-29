@@ -2,8 +2,6 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import { ActivityIndicator, Linking, View, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { LoadedFile } from './load';
-import { PDF_FILES } from './pdfFiles.generated';
-import { PDF_PAGE } from './pdfPage.generated';
 import type { Fit, PdfDetails } from './protocol';
 import { PdfSession } from './session';
 import { PreviewError, type DocumentSource } from './types';
@@ -57,7 +55,10 @@ export interface PdfViewProps {
   testID?: string;
 }
 
-const SOURCE = { html: PDF_PAGE };
+// Loaded with the first PDF file: these are large, and an app that imports this package would wait for them each time it starts.
+let source: { html: string } | undefined;
+const page = () => (source ??= { html: (require('./pdfPage.generated') as typeof import('./pdfPage.generated')).PDF_PAGE });
+const pdfFile = (name: string): string | undefined => (require('./pdfFiles.generated') as typeof import('./pdfFiles.generated')).PDF_FILES[name];
 const ORIGINS = ['about:*', 'data:*'];
 const onlyThePage = ({ url }: { url: string }) => /^(about:|data:|blob:)/i.test(url);
 export const isSafeLink = (url: string) => /^(https?|mailto|tel|sms):/i.test(url);
@@ -96,7 +97,7 @@ export const PdfPages = forwardRef<PdfViewHandle, PagesProps>(function PdfPages(
       onTap: () => latest.current.onTap?.(),
       onError: (error) => latest.current.onError?.(error),
       resource: (name) => {
-        const found = PDF_FILES[name] ?? latest.current.cjk?.[name];
+        const found = pdfFile(name) ?? latest.current.cjk?.[name];
         if (!found && name.endsWith('.bcmap') && typeof __DEV__ !== 'undefined' && __DEV__) console.warn('This PDF file needs the East Asian tables to show all of its text: pass CMAPS from "@editora/react-native-document-preview/cjk" as `cjk`.');
         return found;
       },
@@ -133,7 +134,7 @@ export const PdfPages = forwardRef<PdfViewHandle, PagesProps>(function PdfPages(
       <WebView
         key={generation}
         ref={view}
-        source={SOURCE}
+        source={page()}
         originWhitelist={ORIGINS}
         onShouldStartLoadWithRequest={onlyThePage}
         onMessage={(event: WebViewMessageEvent) => now.receive(event.nativeEvent.data)}

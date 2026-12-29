@@ -1,4 +1,3 @@
-import { importWord } from '@editora/react-native-documents/word';
 import { parseMarkdown } from '@editora/react-native-markdown';
 import { parseContent, type Block } from '@editora/react-native-viewer';
 import { fromBase64 } from './base64';
@@ -9,6 +8,9 @@ import { pictureSize } from './pictureSize';
 import { decodeText, parseTable, tidyText } from './text';
 import { PreviewError, type DocumentKind, type PreviewErrorCode } from './types';
 import type { Size } from './zoom';
+
+/** Loaded with the first Word file: it is a lot of code for an app to read each time it starts. */
+const importWord = () => (require('@editora/react-native-documents/word') as typeof import('@editora/react-native-documents/word')).importWord;
 
 /** A file, ready to be shown. */
 export type Content =
@@ -36,7 +38,7 @@ export async function readContent(file: LoadedFile, wanted: DocumentKind | undef
     const bytes = await file.bytes();
     let html: string;
     try {
-      html = (await importWord(bytes)).html;
+      html = (await importWord()(bytes)).html;
     } catch (cause) {
       const { code, message } = cause as { code?: PreviewErrorCode; message?: string };
       throw new PreviewError(message ?? 'The file could not be read.', code && ['unsupported', 'protected', 'too-large'].includes(code) ? code : 'damaged', { cause });
