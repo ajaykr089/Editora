@@ -2,4 +2,4 @@
 '@editora/react-native-data-grid': patch
 ---
 
-On Android a cell can be written in when the grid is in a `KeyboardAvoidingView`. The field closed at once before, and the text was lost.
+Writing in a cell works when the page makes room for the keyboard itself, with `KeyboardAvoidingView` say. On Android the field closed at once and the text was lost, and on both phones a row further down stayed hidden under the keyboard.
