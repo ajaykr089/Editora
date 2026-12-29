@@ -292,11 +292,12 @@ await writePdf(doc, {
 ```
 
 SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
-shadows, blurs, colour, noise and morphology filters, text on a path, pictures inside the drawing, and HTML labels, with their
-tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes, and so is the light
-that falls on it (paper and cloud textures). Displacement by noise (rough, hand-drawn or waving edges) keeps shapes and text.
-What only pixels can show (light on the drawing itself, displacement by another drawing, and HTML such as video or CSS grids
-inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
+every filter, text on a path, pictures inside the drawing, and HTML labels: tables, lists, form fields, flex boxes, grids,
+floats, boxes with a position of their own, drawings, and films as the picture they start with. A step of a filter that PDF
+has nothing for, such as light on the drawing, becomes a picture of that part alone, and its words can still be found and
+copied. Such steps need the outlines of the letters, so give text under them a font through `fonts`: the standard ones
+are not in the file. What cannot be drawn (`iframe`, `object` or MathML inside an SVG, or such a filter on text in a
+standard font) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
 image is drawn without those parts, with a warning.
 
 GIF, WebP and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images need a browser or
@@ -396,7 +397,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
 | `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: 'stable'` for the same bytes in all of them and in Node |
-| `compress` | `true` | `'stable'` uses a compressor of our own and leaves nothing to the browser, which gives the same bytes in every browser and in Node, but takes longer. AVIF images and SVG effects that only pixels can show then need your own `rasterizeImage`. `false` writes readable content streams, for debugging |
+| `compress` | `true` | `'stable'` uses a compressor of our own and leaves nothing to the browser, which gives the same bytes in every browser and in Node, but takes longer. AVIF images then need your own `rasterizeImage`. `false` writes readable content streams, for debugging |
 
 ## See also
 

@@ -9,4 +9,6 @@ GIF, WebP and BMP pictures now work everywhere, in Node, workers and React Nativ
 
 Pictures that are not JPEG are packed smaller where they are photos, and grey ones are stored as grey.
 
-SVG images: light on noise (`feDiffuseLighting`, `feSpecularLighting`) and displacement by noise (`feDisplacementMap`) are drawn without turning the image into pixels, so text in it stays text. `lighting-color` is understood.
+SVG images: every filter is now drawn without a browser. Light, displacement, convolution, tiles, `feImage`, blending in linear light and colour changes of photos become a picture of that step alone, while the words stay searchable. Letters under such a step need an embedded font.
+
+HTML labels in SVG images: CSS grids, wrapping and stretching flex boxes, floats, positioned boxes, `overflow: hidden`, `details`, videos (as their poster) and drawings inside the HTML are laid out.

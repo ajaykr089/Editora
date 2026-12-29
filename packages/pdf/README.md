@@ -54,7 +54,7 @@ content out itself, as text.
   different places must match byte for byte (for signatures, caches or tests). It uses a compressor of our own (2.8 kB,
   loaded only then), which packs as small as the usual one but takes two to five times as long. Nothing else is left to
   the browser then either: GIF, WebP and BMP pictures are read by this package, and what it cannot do itself (AVIF
-  pictures, a few SVG effects) needs your own `rasterizeImage`, or is left out with a warning.
+  pictures) needs your own `rasterizeImage`, or is left out with a warning.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
@@ -224,11 +224,12 @@ await writePdf(doc, {
 ```
 
 SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
-shadows, blurs, colour, noise and morphology filters, text on a path, pictures inside the drawing, and HTML labels, with their
-tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes, and so is the light
-that falls on it (paper and cloud textures). Displacement by noise (rough, hand-drawn or waving edges) keeps shapes and text.
-What only pixels can show (light on the drawing itself, displacement by another drawing, and HTML such as video or CSS grids
-inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
+every filter, text on a path, pictures inside the drawing, and HTML labels: tables, lists, form fields, flex boxes, grids,
+floats, boxes with a position of their own, drawings, and films as the picture they start with. A step of a filter that PDF
+has nothing for, such as light on the drawing, becomes a picture of that part alone, and its words can still be found and
+copied. Such steps need the outlines of the letters, so give text under them a font through `fonts`: the standard ones
+are not in the file. What cannot be drawn (`iframe`, `object` or MathML inside an SVG, or such a filter on text in a
+standard font) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
 image is drawn without those parts, with a warning.
 
 GIF, WebP and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images need a browser or
