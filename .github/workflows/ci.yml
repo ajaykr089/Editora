@@ -262,6 +262,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             examples/react-native-expo/package-lock.json
+            examples/react-native-app/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -289,6 +290,37 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: 1
         run: npm run typecheck && npm run bundle
+
+      # The app with every React Native package, against the packages of this repository.
+      - name: Build all React Native packages
+        # In this order: the later ones need the earlier ones. The editor itself is built above.
+        run: >-
+          npm run build
+          -w @editora/icons
+          -w @editora/react-native-icons
+          -w @editora/react-native-viewer
+          -w @editora/react-native-markdown
+          -w @editora/react-native-documents
+          -w @editora/react-native-document-preview
+          -w @editora/react-native-ai-review
+          -w @editora/react-native-charts
+          -w @editora/react-native-composer
+          -w @editora/react-native-data-grid
+          -w @editora/react-native-drafts
+          -w @editora/react-native-signature
+          -w @editora/react-native-sortable
+          -w @editora/react-native-ui
+          -w @editora/workflow
+          -w @editora/react-native-workflow
+
+      - name: Install the app with all packages
+        run: npm ci --prefix examples/react-native-app
+
+      - name: Type-check and bundle it with them
+        working-directory: examples/react-native-app
+        env:
+          EXPO_NO_TELEMETRY: 1
+        run: npm run link && npm run typecheck:linked && npm run bundle
 
   # axe over every Storybook story, unthemed and with the real light theme.
   a11y-stories:

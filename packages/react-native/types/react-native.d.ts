@@ -10,9 +10,11 @@ declare module 'react-native' {
     accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
   export const Image: ComponentType<{ source: { uri: string }; style?: StyleProp<TextStyle>; accessible?: boolean }>;
   export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number; maxFontSizeMultiplier?: number; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
-  export class ScrollView extends Component<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean; contentOffset?: { x: number; y: number }; scrollEventThrottle?: number; onScroll?: (event: { nativeEvent: { contentOffset: { x: number; y: number } } }) => void; onContentSizeChange?: (width: number, height: number) => void }> {
+  export class ScrollView extends Component<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean; contentOffset?: { x: number; y: number }; scrollEventThrottle?: number; onScroll?: (event: { nativeEvent: { contentOffset: { x: number; y: number }; contentSize: { width: number; height: number }; layoutMeasurement: { width: number; height: number } } }) => void; onLayout?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void; onContentSizeChange?: (width: number, height: number) => void }> {
     scrollToEnd(): void;
+    scrollTo(place: { x?: number; y?: number; animated?: boolean }): void;
   }
+  export const I18nManager: { isRTL: boolean };
   export const Pressable: ComponentType<{
     children?: ReactNode;
     style?: StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
@@ -37,6 +39,7 @@ declare module 'react-native' {
     submitBehavior?: 'submit' | 'newline' | 'blurAndSubmit';
     placeholder?: string;
     placeholderTextColor?: string;
+    keyboardAppearance?: 'light' | 'dark';
     autoFocus?: boolean;
     autoCapitalize?: 'none';
     autoCorrect?: boolean;
@@ -53,7 +56,7 @@ declare module 'react-native' {
     dismiss(): void;
   };
   export const BackHandler: { addEventListener(event: 'hardwareBackPress', listener: () => boolean): Subscription };
-  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>): void };
+  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>, options?: { userInterfaceStyle?: 'light' | 'dark' }): void };
   export const AccessibilityInfo: { announceForAccessibility(text: string): void };
   export const StyleSheet: { create<T extends Record<string, ViewStyle | TextStyle>>(styles: T): T; hairlineWidth: number };
   export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;

@@ -7,7 +7,10 @@ A workflow builder for React Native and Expo: a canvas with steps and lines that
 - **Settings** of a step: texts, numbers, choices that your server gives, switches, `{{ values }}` of earlier steps, and your own components
 - **Runs**: the way a run took, with the status, time, output and logs of each step, live while it goes on
 - **Run on the phone**, wait for an answer, and go on after the app was closed
-- **Conditions** with Yes and No, **lines for errors**, dashed and colored lines with text, **notes**
+- **Groups**: a frame with a title around steps, or one card in their place
+- **Pictures** of a workflow, as SVG or PNG, to print, mail or save
+- **Tablets**: the list of steps and the settings beside the canvas; mouse wheel, trackpad and Apple Pencil
+- **Conditions** with Yes and No, **lines for errors**, dashed and colored lines with text, straight or round, **notes**
 - Select several with taps or a frame; copy, paste, duplicate, turn off, delete, **undo and redo**, tidy up, a small picture of all of it
 - **Problems** are marked on the steps and listed: no trigger, not connected, a missing answer or setting
 - Native views, no WebView. A finger moves the canvas without waiting for JavaScript, and only what is near is drawn, also with 2,000 steps
@@ -132,7 +135,7 @@ const run: WorkflowRun = {
 export const Result = ({ graph }: { graph: WorkflowGraph }) => <WorkflowRunView graph={graph} run={run} />;
 ```
 
-A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one that is not in `steps` was skipped. Give it a new `run` whenever there is news: only the steps that changed are drawn again, at most ten times a second and less often under a finger, and the canvas follows the step that runs until a finger moves it.
+A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one that is not in `steps` was skipped. The runner also fills in `edges`, which says for each line whether the run went along it; without it, a line counts as taken when both of its ends ran. Give it a new `run` whenever there is news: only the steps that changed are drawn again, at most ten times a second and less often under a finger, and the canvas follows the step that runs until a finger moves it.
 
 | Prop | |
 | --- | --- |
@@ -143,7 +146,7 @@ A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one 
 | `onOutputAction(step)` | The button named by `output.action` |
 | `runs`, `onShowRun(id)`, `onRemoveRun(id)` | Other runs to choose from |
 | `isRunning`, `error` | Left out, it runs while one of its steps does. `error` tells why it did not run at all |
-| `renderIcon`, `renderNode`, `theme`, `labels`, `insets`, `minimap`, `nodeSize`, `minZoom`, `maxZoom`, `onViewportChange`, `style`, `testID` | As for the editor |
+| `renderIcon`, `renderNode`, `renderCurve`, `theme`, `labels`, `insets`, `minimap`, `nodeSize`, `minZoom`, `maxZoom`, `onViewportChange`, `style`, `testID` | As for the editor |
 
 `WorkflowCanvas` takes `run` and `waiting` too, for the picture alone.
 
@@ -199,7 +202,7 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 
 | | |
 | --- | --- |
-| `start(graph, { label, from, after, values })` | Gives the id at once. `from` is the step to start at, needed when there are several triggers; `after` is an earlier run whose values it uses |
+| `start(graph, { label, from, after, values })` | Gives the id at once. `from` is the step to start at, needed when there are several triggers; `after` is an earlier run whose values it uses. *Run again* takes the same `label` and `values` |
 | `resume(id, step, result)`, `cancel(id)`, `remove(id)` | |
 | `get()`, `subscribe(listener)`, `flush()` | For use without React |
 | `useWorkflowRuns(runs, { graph })` | `runs`, `current`, `isReady`, `start`, `show(id)`, and the `viewProps` |
@@ -207,9 +210,89 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 
 - **After the app was closed**, a run that waits is there again and goes on with the workflow as it was when it started. A run that was in the middle of a step is `interrupted`: nobody can know whether that mail was sent, so a person chooses to run again from a step.
 - **In the background** a phone stops apps after a short time. A run then stands still and goes on when the app is back; for work that must be done meanwhile, run the workflow on a server.
-- **What is stored**: the workflow, and the results, values and logs of its steps, as plain text. Your own `values` are not, and are asked for again. A handler that puts a secret into its values, output or logs does store it.
+- **What is stored**: the workflow, and the results, values and logs of its steps, as plain text. The `values` of the options are not, and are asked for again; those you give to `start` are. A handler that puts a secret into its values, output or logs does store it.
 - **Undo of the editor** goes when the editor does, as in the example above. To keep it, leave the editor on the screen in a view with `display: 'none'` while the run shows.
 - **Cancelling** aborts `signal`. A handler that does not listen to it ends first.
+
+## Groups
+
+Select several steps and press Group: they get a frame with a title. Its button folds the group into one card, where the lines end that lead in and out; during a run, that card shows how it goes inside. The steps are moved by the title of their group, and a step added between two of them is in it too.
+
+A group is a note with `steps`, and `folded: true` when it is one card:
+
+```ts
+import type { WorkflowNote } from '@editora/react-native-workflow';
+
+export const checks: WorkflowNote = { id: 'g1', text: 'Checks', tone: 'purple', steps: ['spelling', 'links'], x: 0, y: 0 };
+```
+
+Its place follows from its steps. A step is in one group, and groups are not in each other. The builder for the web keeps groups and shows them as a note with their title. Where nothing can be changed, as in a run, folding is only for whoever looks.
+
+**A workflow in a workflow.** Folding hides steps of the same workflow. For one that several workflows use, make a step type whose handler runs it:
+
+```ts
+import { runWorkflow } from '@editora/workflow/runner';
+import type { WorkflowStepHandler } from '@editora/workflow/runner';
+
+const load = async (id: unknown) => (await fetch(`https://api.example.com/workflows/${id}`)).json();
+const steps: Record<string, WorkflowStepHandler> = {
+  workflow: async ({ config, values, signal }) => {
+    const { outcome, values: found, error } = await runWorkflow(await load(config.workflow), { steps, values: { ...values }, signal });
+    if (outcome !== 'succeeded') throw new Error(error?.message ?? 'It did not end');
+    return { values: { 'check.score': found.score } };
+  },
+};
+```
+
+A step in there cannot wait for an answer, as only the run outside is kept.
+
+## Round lines
+
+```tsx
+import { WorkflowEditor } from '@editora/react-native-workflow';
+import { renderWorkflowCurve } from '@editora/react-native-workflow/svg';
+
+export const Screen = () => <WorkflowEditor renderCurve={renderWorkflowCurve} />;
+```
+
+The canvas and the run view take it too. It needs `react-native-svg`.
+
+## A picture of it
+
+`workflowToSvg(graph, options)` gives the text of an SVG file, for a print, a mail or a document. It needs no screen. `WorkflowPicture` shows the same, and makes a PNG of it:
+
+```tsx
+import { useRef } from 'react';
+import { Button, View } from 'react-native';
+import type { WorkflowGraph } from '@editora/react-native-workflow';
+import { WorkflowPicture, type WorkflowPictureRef } from '@editora/react-native-workflow/svg';
+
+export function Share({ graph, save }: { graph: WorkflowGraph; save: (base64: string) => void }) {
+  const picture = useRef<WorkflowPictureRef>(null);
+  return (
+    <View>
+      <WorkflowPicture ref={picture} graph={graph} width={320} accessibilityLabel="My workflow" />
+      <Button title="Save" onPress={async () => save(await picture.current!.toPng(2000))} />
+    </View>
+  );
+}
+```
+
+| Option | |
+| --- | --- |
+| `stepTypes`, `errorHandling`, `nodeSize`, `labels`, `theme` | As for the canvas. `theme` is light unless you say otherwise |
+| `steps` | Only these, by their ids |
+| `curves` | Round lines |
+| `run`, `waiting` | How a run went |
+| `padding`, `background`, `isRTL` | 24, the color of the canvas (`null` for none), and `false` |
+
+`toPng(width)` gives Base64, at most 12 million pixels. Steps that you draw yourself with `renderNode` look like the usual ones in it, and an icon of your own is left out when it has more than plain shapes. Long texts are cut a little early, as nothing measures them.
+
+## Tablets, mouse and pencil
+
+From 960 points of width the editor has the list of steps and the settings beside the canvas. `sides` turns that on or off for good. With `onOpenStep`, the settings are yours, and that side is not there.
+
+A wheel or a trackpad moves the canvas; on Android up and down only. An Apple Pencil on an iPad moves a step with the first pull. `quickDrag` does the same for a finger or a mouse; the canvas is then moved from an empty place.
 
 ## What a finger does
 
@@ -221,6 +304,8 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 | Hold, then drag | Moves a step or note. One that is selected moves at once |
 | Drag from the dot of a step | Draws a line. On empty canvas, it asks for a new step |
 | Tap the plus of a selected line | Adds a step there |
+| Drag the title of a selected group | Moves all of its steps |
+| Tap the round button of a group | Folds or opens it |
 | While selecting | Taps add and take away, a drag on empty canvas draws a frame |
 
 Near the edge of the screen the canvas scrolls along. In a page that scrolls or a sheet, a drag on the canvas moves the canvas and not the page: leave room beside it to scroll the page.
@@ -250,6 +335,7 @@ export function Builder({ start, steps, save }: { start: WorkflowGraph; steps: W
 | `graph`, `selection`, `issues` | What there is, what is selected (`{ kind: 'step' \| 'line' \| 'note', ids }` or `null`), and the problems |
 | `addStep(type, place)` | After the selected step or into the selected line; `place` is `{ after }`, `{ line }`, `{ at }` or `{ from, at }`. Gives the new id, or `null` when it may not be there |
 | `addNote`, `connect`, `remove`, `duplicate`, `setDisabled`, `tidy` | Those that take steps use the selected ones when you name none |
+| `group(title, steps)`, `leaveGroup(steps)`, `setFolded(id, isFolded)`, `groupOf(step)` | Groups. To take one away and keep its steps, `remove` its note |
 | `updateStep`, `updateLine`, `updateNote` | Changes in quick succession, such as typing, are one step of undo |
 | `setConfig(id, key, value)`, `setErrorHandling(id, change)` | One setting of a step, and what happens when it fails |
 | `valuesFor(id)`, `optionsFor(id, key)`, `loadOptions(id, key)`, `reloadOptions()` | What `{{ }}` can stand for in a step, and the choices of a `select`: for a form of your own |
@@ -278,7 +364,7 @@ export const Preview = ({ graph }: { graph: WorkflowGraph }) => <WorkflowCanvas 
 | `onAddToLine`, `onDropLine` | The plus on the selected line, and a line that ends on empty canvas |
 | `run`, `waiting` | Shows a run in place of the settings; nothing can be changed then |
 | `issues`, `minimap`, `readOnly`, `snap`, `nodeSize`, `minZoom`, `maxZoom` | Defaults: a grid of 4 points, steps of 224 × 64, from 10% to 200% |
-| `renderNode`, `renderIcon`, `theme`, `labels` | See below |
+| `renderNode`, `renderIcon`, `renderCurve`, `quickDrag`, `theme`, `labels` | See below, [round lines](#round-lines) and [pencil](#tablets-mouse-and-pencil) |
 | `onViewportChange`, `style`, `testID` | |
 
 Its ref has `fit()`, `zoomTo(zoom)`, `centerOn(id, zoom)`, `reveal(id)`, `focus(id)` for screen readers, `getViewport()` and `getCenter()`.
@@ -309,13 +395,16 @@ Step types for the web work here too. Only a `custom` setting needs a `component
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a drag to the right away from the canvas. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then.
 - Text in steps grows up to 1.3 times with the text size of the phone, as steps have a fixed size; zoom in for more. Buttons and lists grow further.
 - On a phone on its side the keyboard leaves little room: the sheet then drops its title, Done moves to the side, and the suggestions are a row to swipe.
 - Durations are written with `labels` such as `minutes: '{count} min'`.
 - The texts here follow when the text size of the phone is changed while your app runs. On an iPhone, React Native cuts off other texts then, also those in your own `component`. `key={useWindowDimensions().fontScale}` on such a `Text` helps.
+- On Android, React Native measures texts wrongly when the size of everything on the screen is changed while the app runs. They are right after the next start.
 - Zoomed in to 200%, text on an iPhone looks slightly soft: the finished picture is enlarged.
 - The canvas reaches 20,000 points from its middle to each side.
-- Hold on to `stepTypes`, `issues`, `renderNode` and `renderIcon` between renders: a new one draws all steps again.
+- When the phone is turned, all of the workflow is shown again if it was before; otherwise its middle stays.
+- Hold on to `stepTypes`, `issues`, `renderNode`, `renderIcon` and `renderCurve` between renders: a new one draws all steps again.
 - A setting is looked at again with each letter: keep `validate` quick.
 - To pull lines, a screen reader has the actions "Connect from here" and "Connect to this step".
 - The web is not supported here: use `@editora/workflow`.

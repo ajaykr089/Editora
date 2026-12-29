@@ -42,6 +42,7 @@ class Svg extends React.Component {
 }
 element.svg = element('svg');
 let cleared = 0;
+let putAway = 0;
 class TextInput extends React.Component {
   clear() {
     cleared++;
@@ -72,7 +73,7 @@ const Modal = ({ visible, ...props }) => (visible ? h(element.modal, props) : nu
 element.modal = element('modal');
 const OS = process.env.PAD_OS ?? 'ios';
 const native = {
-  ScrollView, Modal, KeyboardAvoidingView: element('keyboard'), Image: element('photo'), Alert: { alert: (...words) => alerts.push(words) },
+  ScrollView, Modal, KeyboardAvoidingView: element('keyboard'), Image: element('photo'), Alert: { alert: (...words) => alerts.push(words) }, Keyboard: { dismiss: () => void putAway++ },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 2, fontScale: 1 }),
   View: element('view'), Text: element('text'), TextInput, Pressable: element('press'),
   Platform: { OS }, I18nManager: { isRTL: false },
@@ -492,6 +493,23 @@ test('a typed name is trimmed too', async () => {
   assert.ok(x > 20 && y > 20 && width < 260 && height < 170, painted[0].props.viewBox);
 });
 
+test('a field and a shown signature give a picture, also of a typed name', async () => {
+  const typed = { width: 300, height: 200, strokes: [], typed: { text: 'Ana' } };
+  for (const [Shown, props] of [[SignatureField, { value: typed, onChange() {} }], [Signature, { drawing: typed }]]) {
+    painted.length = 0;
+    const shown = React.createRef();
+    await act(async () => root.render(h(Shown, { ref: shown, ...props })));
+    let picture;
+    await act(async () => void shown.current.toPng({ trim: true }).then((data) => (picture = data)));
+    await draw();
+    await draw();
+    assert.equal(picture, 'data:image/png;base64,QUJD');
+    assert.equal(painted.length, 1);
+    await act(async () => root.render(h(Shown, { ref: shown, ...props, value: null, drawing: null })));
+    assert.equal(await shown.current.toPng(), null);
+  }
+});
+
 test('a field opens a pad as large as the screen, and gives back what was signed', async () => {
   const given = [];
   let props = { testID: 'field', label: 'Your signature', value: null, onChange: (drawing) => given.push(drawing) };
@@ -506,6 +524,7 @@ test('a field opens a pad as large as the screen, and gives back what was signed
   assert.equal(all('modal').length, 0);
   assert.equal(named('field-open').props.accessibilityHint, 'Please sign');
   await act(async () => named('field-open').props.onPress());
+  assert.equal(putAway, 1, 'the keyboard of another field does not come back afterwards');
   await press('Cancel');
   assert.equal(all('modal').length, 0, 'nothing was drawn, so nothing is asked');
   await act(async () => named('field-open').props.onPress());
@@ -513,6 +532,7 @@ test('a field opens a pad as large as the screen, and gives back what was signed
   await act(async () => all('modal')[0].props.onRequestClose());
   assert.equal(all('modal').length, 1, 'a swipe back does not lose it');
   assert.equal(alerts[0][0], 'Discard what you signed?');
+  assert.equal(alerts[0][3].userInterfaceStyle, 'light');
   await press('Done');
   assert.equal(all('modal').length, 0);
   assert.equal(given[0].strokes.length, 1);

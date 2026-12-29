@@ -142,7 +142,7 @@ const run: WorkflowRun = {
 export const Result = ({ graph }: { graph: WorkflowGraph }) => <WorkflowRunView graph={graph} run={run} />;
 ```
 
-A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one that is not in `steps` was skipped. Give it a new `run` whenever there is news: only the steps that changed are drawn again, at most ten times a second and less often under a finger, and the canvas follows the step that runs until a finger moves it.
+A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one that is not in `steps` was skipped. The runner also fills in `edges`, which says for each line whether the run went along it; without it, a line counts as taken when both of its ends ran. Give it a new `run` whenever there is news: only the steps that changed are drawn again, at most ten times a second and less often under a finger, and the canvas follows the step that runs until a finger moves it.
 
 | Prop | |
 | --- | --- |
@@ -209,7 +209,7 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 
 | | |
 | --- | --- |
-| `start(graph, { label, from, after, values })` | Gives the id at once. `from` is the step to start at, needed when there are several triggers; `after` is an earlier run whose values it uses |
+| `start(graph, { label, from, after, values })` | Gives the id at once. `from` is the step to start at, needed when there are several triggers; `after` is an earlier run whose values it uses. *Run again* takes the same `label` and `values` |
 | `resume(id, step, result)`, `cancel(id)`, `remove(id)` | |
 | `get()`, `subscribe(listener)`, `flush()` | For use without React |
 | `useWorkflowRuns(runs, { graph })` | `runs`, `current`, `isReady`, `start`, `show(id)`, and the `viewProps` |
@@ -217,7 +217,7 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 
 - **After the app was closed**, a run that waits is there again and goes on with the workflow as it was when it started. A run that was in the middle of a step is `interrupted`: nobody can know whether that mail was sent, so a person chooses to run again from a step.
 - **In the background** a phone stops apps after a short time. A run then stands still and goes on when the app is back; for work that must be done meanwhile, run the workflow on a server.
-- **What is stored**: the workflow, and the results, values and logs of its steps, as plain text. Your own `values` are not, and are asked for again. A handler that puts a secret into its values, output or logs does store it.
+- **What is stored**: the workflow, and the results, values and logs of its steps, as plain text. The `values` of the options are not, and are asked for again; those you give to `start` are. A handler that puts a secret into its values, output or logs does store it.
 - **Undo of the editor** goes when the editor does, as in the example above. To keep it, leave the editor on the screen in a view with `display: 'none'` while the run shows.
 - **Cancelling** aborts `signal`. A handler that does not listen to it ends first.
 
@@ -319,6 +319,7 @@ Step types for the web work here too. Only a `custom` setting needs a `component
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a drag to the right away from the canvas. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then.
 - Text in steps grows up to 1.3 times with the text size of the phone, as steps have a fixed size; zoom in for more. Buttons and lists grow further.
 - On a phone on its side the keyboard leaves little room: the sheet then drops its title, Done moves to the side, and the suggestions are a row to swipe.
 - Durations are written with `labels` such as `minutes: '{count} min'`.

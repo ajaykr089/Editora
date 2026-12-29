@@ -235,7 +235,8 @@ test('two editors on one page keep to themselves', async () => {
 });
 
 test('the icons are those of the web builder', async () => {
-  const { PATHS, renderWorkflowIcon } = require('../dist/cjs/svg.js');
+  const { renderWorkflowIcon } = require('../dist/cjs/svg.js');
+  const { PATHS } = require('../dist/cjs/icons.js');
   const web = readFileSync(join(__dirname, '../../workflow/src/icons.ts'), 'utf8');
   for (const [name, inner] of Object.entries(PATHS)) assert.ok(web.includes(`  ${name}: '${inner}',`), name);
   const count = (text, part) => text.match(part).length;

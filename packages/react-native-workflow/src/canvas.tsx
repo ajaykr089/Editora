@@ -1,19 +1,29 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ForwardedRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Card, NoteCard, type RenderWorkflowIcon, type WorkflowNodeInfo } from './card';
+import { AccessibilityInfo, Animated, I18nManager, Platform, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Card, GroupCard, GroupFrame, NoteCard, ProblemSign, type RenderWorkflowIcon, type WorkflowNodeInfo } from './card';
 import { clock, createDriver } from './driver';
 import { Engine, type Block, type EngineProps, type Finger, type NodeState, type WorkflowDrop } from './engine';
-import { CARD, dashes, labelPlacement, strips, untilTip, type Point, type Rect, type Size, type Viewport } from './geometry';
+import { bounds, CARD, dashes, grow, labelOf, labelPlacement, pathOf, strips, untilTip, type Curve, type Point, type Rect, type Size, type Viewport } from './geometry';
 import { cornerOf, Guard, isInGuard, useMoved } from './guard';
 import { fill, LABELS, type WorkflowLabels } from './labels';
 import { Minimap } from './minimap';
-import { rulesOf } from './model';
-import { spokenOf } from './run';
+import { HEAD, rulesOf } from './model';
+import { lookOf, spokenOf } from './run';
 import { useSame } from './same';
 import { Text } from './text';
 import { themeOf, type WorkflowTheme, type WorkflowThemeProp } from './theme';
 import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowRun, WorkflowSelection, WorkflowStepType } from './types';
 
+export interface WorkflowCurve {
+  /** The `d` of a path, in points of the canvas. */
+  path: string;
+  /** The part of the canvas it is in: the `viewBox`, and the size of the picture. */
+  box: Rect;
+  color: string;
+  thickness: number;
+  isDashed: boolean;
+}
+export type RenderWorkflowCurve = (curve: WorkflowCurve) => ReactNode;
 export interface WorkflowCanvasProps {
   graph: WorkflowGraph;
   /** Once for each finished gesture, with the new graph. Without it nothing can be changed. */
@@ -44,6 +54,10 @@ export interface WorkflowCanvasProps {
   renderNode?: (info: WorkflowNodeInfo) => ReactNode;
   /** Draws the icon of a step; without it a step shows its first letter. */
   renderIcon?: RenderWorkflowIcon;
+  /** Draws round lines: `renderWorkflowCurve` of `@editora/react-native-workflow/svg`. Without it, lines have right angles. */
+  renderCurve?: RenderWorkflowCurve;
+  /** A step or note goes with the first pull. Left out, it is held for a moment or selected first, so that a finger can also move the canvas. For a mouse or pen. */
+  quickDrag?: boolean;
   readOnly?: boolean;
   minZoom?: number;
   maxZoom?: number;
@@ -79,6 +93,7 @@ interface Shared {
   labels: WorkflowLabels;
   renderNode: WorkflowCanvasProps['renderNode'];
   renderIcon: WorkflowCanvasProps['renderIcon'];
+  renderCurve: WorkflowCanvasProps['renderCurve'];
   canEdit: boolean;
   /** The step a screen reader connects from. */
   source: string | null;
@@ -132,36 +147,68 @@ function Line({ route, color, detail, isDashed = false, isMany = false, thick = 
     </>
   );
 }
+/** A straight piece in any direction. */
+const Piece = ({ a, b, color, thick }: { a: Point; b: Point; color: string; thick: number }) => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  // They reach into each other, so there is no gap where they turn.
+  const long = Math.hypot(dx, dy) + thick / 2;
+  return <View style={[CORNER, { width: SQUARE, height: SQUARE, backgroundColor: color, transform: [{ translateX: (a.x + b.x - SQUARE) / 2 }, { translateY: (a.y + b.y - SQUARE) / 2 }, { rotate: `${Math.atan2(dy, dx)}rad` }, { scaleX: long / SQUARE }, { scaleY: thick / SQUARE }] }]} />;
+};
+/** A picture is as large in memory as the part of the canvas it covers: a larger one than this is put together from pieces. */
+const LARGE = 300_000;
+function Round({ line, color, detail, isDashed, thick, render }: { line: { route: readonly Point[]; curve: Curve; isMoving: boolean }; color: string; detail: WorkflowDetail; isDashed: boolean; thick: number; render: RenderWorkflowCurve }) {
+  const { route, curve, isMoving } = line;
+  const isLow = detail === 'low';
+  const picture = useMemo(() => {
+    if (isLow || isMoving) return null;
+    const end = untilTip([curve.into, curve.to])[1];
+    const box = grow(bounds([curve.from, curve.out, curve.into, curve.to]), 4);
+    return box.width * box.height > LARGE ? null : { box, drawn: render({ path: pathOf({ ...curve, to: end }), box, color, thickness: thick, isDashed }) };
+  }, [curve, isLow, isMoving, render, color, thick, isDashed]);
+  const by = isLow ? 4 : 1;
+  return (
+    <>
+      {picture ? (
+        <View style={[CORNER, { width: picture.box.width, height: picture.box.height, transform: [{ translateX: picture.box.x }, { translateY: picture.box.y }] }]}>{picture.drawn}</View>
+      ) : (
+        Array.from({ length: (route.length - 1) / by }, (_, at) => (isDashed && !isLow && at % 2 ? null : <Piece key={at} a={route[at * by]} b={route[(at + 1) * by]} color={color} thick={isLow ? thick * 2 : thick} />))
+      )}
+      {isLow ? null : <Arrow route={route} color={color} />}
+    </>
+  );
+}
 const colorOf = ({ tone }: WorkflowEdge, theme: WorkflowTheme) => (tone === 'success' ? theme.success : tone === 'danger' ? theme.danger : theme.line);
 
 /** Wide enough for a few words; the text in it takes only the room it needs. */
 const WORDS = 160;
-function LineText({ edge, route, theme, isTaken }: { edge: WorkflowEdge; route: readonly Point[]; theme: WorkflowTheme; isTaken: boolean | null }) {
-  const { x, y: middle, align } = labelPlacement(route, !!edge.onError);
+function LineText({ edge, route, curve, theme, isTaken }: { edge: WorkflowEdge; route: readonly Point[]; curve: Curve | null; theme: WorkflowTheme; isTaken: boolean | null }) {
+  const { x, y: middle, align } = curve ? labelOf(route) : labelPlacement(route, !!edge.onError);
   // Beside a line that goes down, but below where another from the same step turns away: that would cross it out.
-  const y = align === 'center' ? middle : middle + 12;
+  const y = align === 'center' || curve ? middle : middle + 12;
   return (
     <View style={[CORNER, { width: WORDS, alignItems: align === 'center' ? 'center' : 'flex-start', transform: [{ translateX: align === 'center' ? x - WORDS / 2 : x }, { translateY: y }] }]} testID={`workflow-label-${edge.id}`}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ paddingHorizontal: 4, borderRadius: 4, overflow: 'hidden', fontSize: 12, lineHeight: 16, fontWeight: '600', color: isTaken ? theme.success : isTaken === null && edge.tone && edge.tone !== 'neutral' ? colorOf(edge, theme) : theme.muted, backgroundColor: theme.canvas }}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ paddingHorizontal: 4, borderRadius: 4, overflow: 'hidden', fontSize: 12, fontWeight: '600', color: isTaken ? theme.success : isTaken === null && edge.tone && edge.tone !== 'neutral' ? colorOf(edge, theme) : theme.muted, backgroundColor: theme.canvas }}>
         {edge.label}
       </Text>
     </View>
   );
 }
 
-const Edge = memo(function Edge({ id, detail, shared: { engine, theme } }: { id: string; detail: WorkflowDetail; shared: Shared }) {
+const Edge = memo(function Edge({ id, detail, shared: { engine, theme, renderCurve } }: { id: string; detail: WorkflowDetail; shared: Shared }) {
   const state = useSyncExternalStore(
     useCallback((listener) => engine.subscribe(`edge:${id}`, listener), [engine, id]),
     () => engine.lineState(id),
   );
   if (!state) return null;
-  const { edge, route, isSelected, isTaken } = state;
+  const { edge, route, curve, isMoving, isSelected, isTaken } = state;
   const color = isSelected ? theme.accent : isTaken ? theme.success : isTaken === null ? colorOf(edge, theme) : theme.line;
+  const isDashed = edge.dashed || isTaken === false;
+  const thick = isSelected ? THICK * 2 : isTaken ? THICK * 1.5 : isTaken === false && detail === 'low' ? THICK / 2 : THICK;
   return (
     // Lines from one step share their beginning: the way the run took lies on top.
     <View collapsable={false} style={[GROUP, { zIndex: isTaken ? 1 : 0 }]}>
-      <Line route={route} detail={detail} isDashed={edge.dashed || isTaken === false} isMany={isTaken !== null} thick={isSelected ? THICK * 2 : isTaken ? THICK * 1.5 : isTaken === false && detail === 'low' ? THICK / 2 : THICK} color={color} />
-      {edge.label && detail === 'full' ? <LineText edge={edge} route={route} theme={theme} isTaken={isTaken} /> : null}
+      {curve && renderCurve ? <Round line={{ route, curve, isMoving }} render={renderCurve} detail={detail} isDashed={isDashed} thick={thick} color={color} /> : <Line route={route} detail={detail} isDashed={isDashed} isMany={isTaken !== null} thick={thick} color={color} />}
+      {edge.label && detail === 'full' ? <LineText edge={edge} route={route} curve={curve} theme={theme} isTaken={isTaken} /> : null}
     </View>
   );
 });
@@ -274,11 +321,7 @@ const Node = memo(function Node({ id, detail, shared }: { id: string; detail: Wo
       {canEdit && detail === 'full' ? <Port x={width / 2} y={height} isSelected={isSelected} color={isSelected ? theme.accent : theme.line} theme={theme} /> : null}
       {canEdit && detail === 'full' && look.hasErrorPort ? <Port x={width} y={height / 2} isSelected={isSelected} color={theme.danger} theme={theme} /> : null}
       {look.issues.length ? (
-        <View style={{ position: 'absolute', right: -8, top: -8, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: isBad ? theme.danger : theme.warning }}>
-          <Text allowFontScaling={false} style={{ color: theme.onAccent, fontSize: 13, lineHeight: 16, fontWeight: '800' }}>
-            !
-          </Text>
-        </View>
+        <ProblemSign isBad={isBad} theme={theme} />
       ) : null}
     </View>
   );
@@ -295,6 +338,48 @@ const Note = memo(function Note({ id, detail, shared: { engine, theme, labels, c
   return (
     <View {...reader} collapsable={false} style={[CORNER, { width, height, transform: [{ translateX: x }, { translateY: y }] }]}>
       <NoteCard note={note} isMarked={isSelected || isHeld} detail={detail} theme={theme} />
+    </View>
+  );
+});
+
+const Frame = memo(function Frame({ id, shared: { engine, theme } }: { id: string; detail: WorkflowDetail; shared: Shared }) {
+  const state = useSyncExternalStore(
+    useCallback((listener) => engine.subscribe(`group:${id}`, listener), [engine, id]),
+    () => engine.groupState(id),
+  );
+  if (!state || state.isFolded) return null;
+  const { x, y, width, height } = state;
+  return (
+    <View collapsable={false} style={[CORNER, { width, height, transform: [{ translateX: x }, { translateY: y }] }]}>
+      <GroupFrame state={state} theme={theme} />
+    </View>
+  );
+});
+const Group = memo(function Group({ id, detail, shared }: { id: string; detail: WorkflowDetail; shared: Shared }) {
+  const { engine, theme, labels, canEdit, views } = shared;
+  const state = useSyncExternalStore(
+    useCallback((listener) => engine.subscribe(`group:${id}`, listener), [engine, id]),
+    () => engine.groupState(id),
+  );
+  const own = useCallback((view: unknown) => void (view ? views.set(id, view) : views.delete(id)), [views, id]);
+  if (!state) return null;
+  const { note, steps, x, y, width, height, isFolded, status } = state;
+  const count = steps.length === 1 ? labels.oneStep : fill(labels.someSteps, { count: steps.length });
+  const name = [fill(labels.groupIs, { title: note.text || labels.group }), count, status && lookOf({ status: status === 'waiting' ? 'running' : status }, status === 'waiting', labels).label].filter(Boolean).join(', ');
+  const reader = spoken(name, state.isSelected, () => activate(engine, { kind: 'note', ids: [id] }), [
+    { name: 'fold', label: isFolded ? labels.unfold : labels.fold, run: () => engine.toggle(id) },
+    ...(canEdit
+      ? [
+          ...(['moveUp', 'moveDown', 'moveLeft', 'moveRight'] as const).map((way) => ({ name: way, label: labels[way], run: () => engine.shiftBy('note', [id], { x: STEPS[way][0], y: STEPS[way][1] }) })),
+          { name: 'delete', label: labels.ungroup, run: () => engine.remove({ kind: 'note', ids: [id] }) },
+        ]
+      : []),
+  ]);
+  // A frame is only its title here: one that covers its steps would hide them from a screen reader.
+  const place = [CORNER, { width, height: isFolded ? height : HEAD, transform: [{ translateX: x }, { translateY: y }] }];
+  return (
+    <View {...reader} ref={own} collapsable={false} accessibilityState={{ selected: state.isSelected, expanded: !isFolded }} style={place}>
+      <GroupCard state={state} detail={detail} theme={theme} labels={labels} />
     </View>
   );
 });
@@ -318,6 +403,18 @@ function Plus({ id, engine, theme }: { id: string } & Pick<Shared, 'engine' | 't
     </View>
   );
 }
+/** A line under the finger, round or not. */
+const Drawn = ({ route, color, detail }: { route: readonly Point[]; color: string; detail: WorkflowDetail }) =>
+  route.length < 9 ? (
+    <Line route={route} color={color} detail={detail} />
+  ) : (
+    <>
+      {route.slice(1).map((b, at) => (
+        <Piece key={at} a={route[at]} b={b} color={color} thick={THICK} />
+      ))}
+      <Arrow route={route} color={color} />
+    </>
+  );
 /** What is only there while a finger draws. */
 function Draft({ engine, theme }: Pick<Shared, 'engine' | 'theme'>) {
   const listen = useCallback((listener: () => void) => engine.subscribe('draft', listener), [engine]);
@@ -325,7 +422,7 @@ function Draft({ engine, theme }: Pick<Shared, 'engine' | 'theme'>) {
   const frame = useSyncExternalStore(listen, () => engine.frame);
   return (
     <>
-      {draft ? <Line route={draft.route} color={draft.isError ? theme.danger : draft.isAllowed ? theme.accent : theme.muted} detail="full" /> : null}
+      {draft ? <Drawn route={draft.route} color={draft.isError ? theme.danger : draft.isAllowed ? theme.accent : theme.muted} detail="full" /> : null}
       {frame ? <View style={[CORNER, { width: Math.max(1, frame.width), height: Math.max(1, frame.height), borderWidth: 1, borderColor: theme.accent, transform: [{ translateX: frame.x }, { translateY: frame.y }] }]} /> : null}
     </>
   );
@@ -339,7 +436,7 @@ function Tools({ engine, theme }: Pick<Shared, 'engine' | 'theme'>) {
 }
 
 type Item = ComponentType<{ id: string; detail: WorkflowDetail; shared: Shared }>;
-const Group = memo(function Group({ block, Item, shared }: { block: Block; Item: Item; shared: Shared }) {
+const Bundle = memo(function Bundle({ block, Item, shared }: { block: Block; Item: Item; shared: Shared }) {
   return (
     <View collapsable={false} style={LAYER}>
       {block.items.map(([id, detail]) => (
@@ -351,21 +448,23 @@ const Group = memo(function Group({ block, Item, shared }: { block: Block; Item:
 
 const World = memo(function World({ shared }: { shared: Shared }) {
   const { engine } = shared;
-  const { notes, nodes, edges } = useSyncExternalStore(
+  const { groups, notes, nodes, edges } = useSyncExternalStore(
     useCallback((listener) => engine.subscribe('drawn', listener), [engine]),
     () => engine.blocks,
   );
   const layer = (blocks: readonly Block[], Item: Item) => (
     <View collapsable={false} style={LAYER}>
       {blocks.map((block) => (
-        <Group key={block.key} block={block} Item={Item} shared={shared} />
+        <Bundle key={block.key} block={block} Item={Item} shared={shared} />
       ))}
     </View>
   );
   return (
     <>
+      {layer(groups, Frame)}
       {layer(notes, Note)}
       {layer(edges, Edge)}
+      {layer(groups, Group)}
       {layer(nodes, Node)}
       <View collapsable={false} style={LAYER}>
         <Tools engine={engine} theme={shared.theme} />
@@ -383,13 +482,16 @@ interface TouchLike {
   pageY: number;
   locationX: number;
   locationY: number;
+  force?: number;
 }
+/** On an iPad only a pencil presses: a finger has no force there. */
+const isPen = ({ force }: TouchLike) => Platform.OS === 'ios' && !!Platform.isPad && !!force;
 interface TouchesEvent {
   nativeEvent: TouchLike & { touches: TouchLike[]; changedTouches: TouchLike[]; timestamp: number };
 }
 
 export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: WorkflowCanvasProps, ref: ForwardedRef<WorkflowCanvasRef>) {
-  const { graph, onChange, stepTypes, selection: given = null, onSelect, isSelecting = false, onOpen, onAddToLine, onDropLine, canConnect, issues, run, waiting: held, errorHandling = false, renderNode, renderIcon, readOnly, minZoom = 0.1, maxZoom = 2, snap = 4, nodeSize = CARD, minimap = false, theme: look, labels, onViewportChange, style, testID } = props;
+  const { graph, onChange, stepTypes, selection: given = null, onSelect, isSelecting = false, onOpen, onAddToLine, onDropLine, canConnect, issues, run, waiting: held, errorHandling = false, renderNode, renderIcon, renderCurve, quickDrag = false, readOnly, minZoom = 0.1, maxZoom = 2, snap = 4, nodeSize = CARD, minimap = false, theme: look, labels, onViewportChange, style, testID } = props;
   const theme = themeOf(look, useColorScheme());
   const canEdit = !readOnly && !!onChange && !run;
   const answers = useSame(held);
@@ -400,7 +502,7 @@ export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: Workflow
   // A new function in every render is no new rule.
   const allows = useRef(canConnect);
   const rules = useMemo(() => rulesOf({ stepTypes: types, labels: words, size, snap, errorHandling, canConnect: (from, to) => allows.current?.(from, to) !== false }), [types, words, size, snap, errorHandling]);
-  const now: EngineProps = { graph, selection, isSelecting, readOnly: !canEdit, minZoom, maxZoom, rules, issues, run, waiting: answers, onSelect, onOpen, onAddToLine, onDropLine, onChange, onViewportChange };
+  const now: EngineProps = { graph, selection, isSelecting, readOnly: !canEdit, minZoom, maxZoom, rules, issues, run, waiting: answers, isCurved: !!renderCurve, isQuick: quickDrag, isMirrored: I18nManager.isRTL, onSelect, onOpen, onAddToLine, onDropLine, onChange, onViewportChange };
   const [{ engine, driver }] = useState(() => {
     const own = createDriver((view) => made.track(view));
     const made: Engine = new Engine(now, own, clock);
@@ -429,27 +531,29 @@ export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: Workflow
       clearTimeout(waiting.current);
       const look = (left: number) => {
         waiting.current = setTimeout(() => {
-          if (views.has(id)) AccessibilityInfo.sendAccessibilityEvent(views.get(id), 'focus');
+          // A step in a folded group is found at the group.
+          const view = views.get(id) ?? views.get(engine.viewOf(id));
+          if (view) AccessibilityInfo.sendAccessibilityEvent(view, 'focus');
           else if (left) look(left - 1);
         }, 400);
       };
       look(4);
     },
-    [views],
+    [views, engine],
   );
   useImperativeHandle(
     ref,
     () => ({ fit: () => engine.fit(), zoomTo: (zoom) => engine.zoomTo(zoom), centerOn: (id, zoom) => engine.centerOn(id, zoom), reveal: (id) => engine.reveal(id), focus, getViewport: () => engine.view, getCenter: () => engine.center() }),
     [engine, focus],
   );
-  const shared = useMemo<Shared>(() => ({ engine, theme, labels: words, renderNode, renderIcon, canEdit, source, setSource, views, focus }), [engine, theme, words, renderNode, renderIcon, canEdit, source, views, focus]);
+  const shared = useMemo<Shared>(() => ({ engine, theme, labels: words, renderNode, renderIcon, renderCurve, canEdit, source, setSource, views, focus }), [engine, theme, words, renderNode, renderIcon, renderCurve, canEdit, source, views, focus]);
 
   /** The corner of the canvas on the screen, from the first touch. */
   const corner = useRef<{ x: number; y: number; target: unknown }>({ x: 0, y: 0, target: null });
   const moved = useMoved(room ?? NOWHERE);
   const touches = useMemo(() => {
     const own = (all: TouchLike[]): Finger[] =>
-      all.filter(({ target }) => target === corner.current.target).map(({ identifier, pageX, pageY }) => ({ id: identifier, x: pageX - corner.current.x, y: pageY - corner.current.y }));
+      all.filter(({ target }) => target === corner.current.target).map((touch) => ({ id: touch.identifier, x: touch.pageX - corner.current.x, y: touch.pageY - corner.current.y, isPen: isPen(touch) }));
     const left = ({ nativeEvent: { touches: all, changedTouches } }: TouchesEvent) => own(all).filter(({ id }) => !changedTouches.some(({ identifier }) => identifier === id));
     const lift = (event: TouchesEvent) => engine.up(left(event), own(event.nativeEvent.changedTouches), event.nativeEvent.timestamp);
     return {
@@ -471,6 +575,8 @@ export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: Workflow
     };
   }, [engine, moved]);
 
+  const wheel = useCallback((x: number, y: number) => engine.wheel(x, y), [engine]);
+
   return (
     <View
       {...(isInGuard() ? null : touches)}
@@ -484,7 +590,7 @@ export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: Workflow
       // Positions are data: the canvas is not mirrored from right to left.
       style={[{ flex: 1, overflow: 'hidden', backgroundColor: theme.canvas }, style, { direction: 'ltr' }]}
     >
-      {room ? <Guard {...room} moved={moved} touches={touches} /> : null}
+      {room ? <Guard {...room} moved={moved} touches={touches} onWheel={wheel} /> : null}
       <Animated.View pointerEvents="none" collapsable={false} style={[LAYER, { left: -REACH, top: -REACH }, driver.style]}>
         <World shared={shared} />
       </Animated.View>

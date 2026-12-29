@@ -1,5 +1,13 @@
 # @editora/react-native-document-preview
 
+## 0.1.3
+
+### Patch Changes
+
+- 1e85bc1: The keyboard follows the light or dark mode that was set, not that of the phone.
+- c4484c3: The README shows a `Modal` without an empty strip above the title bar on Android.
+- 40272de: An app that uses the preview starts faster: what reads PDF files (2.6 MB) and Word files is loaded with the first such file and not with the app.
+
 ## 0.1.2
 
 ### Patch Changes

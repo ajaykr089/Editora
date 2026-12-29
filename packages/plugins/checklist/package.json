@@ -1,6 +1,6 @@
 {
   "name": "@editora/checklist",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "Checklists and to-do lists for the Editora rich text editor: clickable checkboxes, nesting and keyboard access.",
   "keywords": [
     "checklist",

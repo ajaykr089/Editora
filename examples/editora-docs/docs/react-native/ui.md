@@ -119,6 +119,7 @@ Tones: `neutral`, `primary`, `success`, `warning`, `danger`, `info`.
 | `Sheet` | `visible`, `onClose`, `title`, `scroll`, `dismissable` |
 | `Menu` | `visible`, `onClose`, `title`, `items` |
 | `useToast()` | `show({ message, title, tone, duration, action })`, `dismiss(id)` |
+| `useToastOffset(space)` | Keeps toasts above a bar at the bottom |
 
 ### Field looks
 
@@ -214,6 +215,8 @@ const [phone] = useCalendars();
 ### Toasts
 
 Toasts are drawn over dialogs, sheets and menus too. In a `Modal` of your own, put a `<ToastViewport />` at the end.
+
+A toast at the bottom covers what is there. In a screen with a toolbar or tabs, call `useToastOffset(56)` with the height of the bar, without the home indicator. It holds while that component is there; `undefined` asks for no room, for a screen that stays mounted behind another one.
 
 ### Navigation
 

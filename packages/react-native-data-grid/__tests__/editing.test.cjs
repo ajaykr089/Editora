@@ -1,6 +1,6 @@
 // Selected cells, editing, copy and paste, undo, refused saves.
 const { test } = require('node:test');
-const { React, DataGrid, useDataGrid, applyChanges, act, assert, h, inOwnTime, native, phoneIs, scrolled, keyboard, rest, render, find, settle, flat, tap } = require('./harness.cjs');
+const { React, DataGrid, useDataGrid, applyChanges, act, assert, h, inOwnTime, native, phoneIs, scrolled, keyboard, rest, render, find, settle, scroll, flat, tap } = require('./harness.cjs');
 const { useState } = React;
 
 const columns = [
@@ -49,6 +49,23 @@ const press = (node, x, time = 0) => inOwnTime(async (pass) => {
   await act(async () => node.props.onResponderRelease(event));
 });
 const named = (label) => [...document.querySelectorAll('press')].find((node) => node.textContent === label || node.props.accessibilityLabel === label);
+
+test('says while developing that editable columns need onChange', async () => {
+  const { warn } = console;
+  const words = [];
+  console.warn = (text) => words.push(text);
+  global.__DEV__ = true;
+  try {
+    await open();
+    assert.deepEqual(words, []);
+    await render(h(DataGrid, { key: 'other', columns, rows: start }));
+    assert.equal(words.length, 1);
+    assert.match(words[0], /onChange/);
+  } finally {
+    delete global.__DEV__;
+    console.warn = warn;
+  }
+});
 
 test('a tap selects the cell under the finger, a second one opens it', async () => {
   await open();
@@ -327,6 +344,20 @@ test('a grid nobody can edit is as it was', async () => {
   assert.ok(!named('Undo') && !find('g-range'));
 });
 
+test('the rows keep a height while a cell is written in, also when the page leaves none', async () => {
+  await open();
+  const least = () => {
+    for (let node = find('g-rows'); node?.props; node = node.parentElement) if (flat(node.props.style)?.minHeight) return flat(node.props.style).minHeight;
+    return undefined;
+  };
+  assert.equal(least(), undefined);
+  await run((cells) => cells.select(at(0, 'count')));
+  await run((cells) => cells.edit());
+  assert.ok(least() >= 44, `at least a row, not ${least()}`);
+  await run((cells) => cells.cancel());
+  assert.equal(least(), undefined);
+});
+
 test('the row under the keyboard comes above it', async () => {
   const many = Array.from({ length: 50 }, (_, index) => ({ id: index, name: `m${index}`, count: index }));
   await open({ given: many });
@@ -338,6 +369,42 @@ test('the row under the keyboard comes above it', async () => {
   const [, to] = scrolled.at(-1);
   // 400 points to the keyboard, 44 of them titles: the row ends there.
   assert.equal(to.y, 13 * 44 - (400 - 44));
+});
+
+test('the row that is written in stays in view when the page gets smaller for the keyboard', async () => {
+  const many = Array.from({ length: 50 }, (_, index) => ({ id: index, name: `m${index}`, count: index }));
+  await open({ given: many });
+  await run((cells) => cells.select(at(12, 'count')));
+  await run((cells) => cells.edit());
+  await rest();
+  scrolled.length = 0;
+  await act(async () => find('g').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } } }));
+  await rest();
+  // 300 points are left, 44 of them titles: the row ends there.
+  assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
+  // iOS stops halfway while the page still moves: once more after that.
+  await scroll('g-rows', { y: 100 });
+  scrolled.length = 0;
+  await settle();
+  await settle();
+  assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
+});
+
+test('a page without a height counts only when it stays', async () => {
+  const sized = (height) => act(async () => find('g').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } }));
+  const many = Array.from({ length: 50 }, (_, index) => ({ id: index, name: `m${index}`, count: index }));
+  await open({ given: many });
+  await run((cells) => cells.select(at(12, 'count')));
+  await run((cells) => cells.edit());
+  await rest();
+  await settle();
+  scrolled.length = 0;
+  await sized(20);
+  await rest();
+  assert.equal(scrolled.length, 0);
+  await sized(300);
+  await rest();
+  assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
 });
 
 test('keys: arrows move, a letter replaces, delete clears, a paste is pasted', async () => {

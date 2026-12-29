@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WorkflowCanvas } from '@editora/react-native-workflow';
+import { renderWorkflowCurve } from '@editora/react-native-workflow/svg';
 
 const step = (id, label, description, tone, x, y) => ({ id, type: id, label, description, tone, x, y });
 const line = (from, to, more) => ({ id: `${from}-${to}`, from, to, ...more });
@@ -25,6 +26,9 @@ function large(count) {
   const edges = nodes.flatMap((_, at) => [[at, at + 12], ...(at % 3 === 0 ? [[at, at + 13]] : [])]).filter(([, to]) => to < count).map(([from, to]) => line(`n${from}`, `n${to}`));
   return { nodes, edges };
 }
+
+/** Each four steps that are below each other. */
+const grouped = (graph) => ({ ...graph, notes: graph.notes ? undefined : graph.nodes.filter((_, at) => Math.floor(at / 12) % 4 === 0).map(({ id, x, y }) => ({ id: `g-${id}`, text: `Group ${id}`, x, y, steps: [0, 12, 24, 36].map((by) => `n${Number(id.slice(1)) + by}`) })) });
 
 const drawn = { count: 0, last: 0 };
 function Card({ info: { node, isSelected, target, detail, theme } }) {
@@ -63,6 +67,7 @@ export default function Measure() {
   const [live, setLive] = useState(null);
   const isLive = !!live && live.at !== undefined;
   const [isPlain, setPlain] = useState(true);
+  const [isRound, setRound] = useState(false);
   useEffect(() => {
     if (!isLive) return undefined;
     const timer = setInterval(() => {
@@ -137,12 +142,14 @@ export default function Measure() {
         <Button title="Busy" on={isBusy} onPress={() => setBusy(!isBusy)} />
         <Button title="Live" on={isLive} onPress={() => setLive(isLive ? null : { id: 'live', steps: {}, at: 0 })} />
         <Button title="Ended" on={!!live && !isLive} onPress={() => setLive(live ? null : { id: 'ended', steps: Object.fromEntries(graph.nodes.map(({ id }, at) => [id, { status: at % 9 ? 'success' : 'warning', startedAt: at * 100, duration: 100 }]).filter((_, at) => at % 2)) })} />
+        <Button title="Round" on={isRound} onPress={() => setRound(!isRound)} />
+        <Button title="Groups" on={!!graph.notes} onPress={() => setGraph(grouped(graph))} />
         <Button title="Own cards" on={!isPlain} onPress={() => setPlain(!isPlain)} />
         <Button title="Zero" onPress={() => { times.current = []; connected.current = 0; }} />
       </View>
       <Text testID="numbers" numberOfLines={1} style={[styles.numbers, isDark && { color: '#f2f4f8' }]}>{isSmall ? 'Hold a step to move it. Pull its dot to another step.' : text}</Text>
       <View style={styles.fill} onMoveShouldSetResponderCapture={measure}>
-        <WorkflowCanvas key={name} ref={canvas} testID="canvas" graph={graph} selection={selected} onSelect={setSelected} onChange={onChange} run={live} renderNode={isSmall || live || !isPlain ? undefined : renderNode} theme={theme} />
+        <WorkflowCanvas renderCurve={isRound ? renderWorkflowCurve : undefined} key={name} ref={canvas} testID="canvas" graph={graph} selection={selected} onSelect={setSelected} onChange={onChange} run={live} renderNode={isSmall || live || !isPlain ? undefined : renderNode} theme={theme} />
       </View>
     </SafeAreaView>
   );

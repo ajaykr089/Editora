@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Sitebook",
+    "slug": "sitebook",
+    "scheme": "sitebook",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.editorakit.sitebook" },
+    "android": { "package": "dev.editorakit.sitebook" },
+    "extra": { "supportsRTL": true },
+    "plugins": [
+      "expo-router",
+      "expo-localization",
+      "expo-sqlite",
+      ["expo-image-picker", { "photosPermission": "To add photos to a report.", "cameraPermission": "To take photos for a report.", "microphonePermission": false }]
+    ]
+  }
+}

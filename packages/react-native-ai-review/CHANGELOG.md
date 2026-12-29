@@ -1,5 +1,13 @@
 # @editora/react-native-ai-review
 
+## 0.1.4
+
+### Patch Changes
+
+- 4779236: The cursor and the selected text in its text fields have the color of the theme.
+- 0a7cefa: The question before leaving and the keyboard follow the light or dark mode that was set, not that of the phone.
+- bb9e487: The README gives the result to the editor with `replaceHTML`, so that one Undo brings back the text before the review.
+
 ## 0.1.3
 
 ### Patch Changes

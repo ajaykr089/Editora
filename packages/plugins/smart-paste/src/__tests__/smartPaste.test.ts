@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testEditor } from '../../../shared/__tests__/testEditor';
 import { SmartPastePlugin, type SmartPastePluginOptions } from '../SmartPastePlugin.native';
 
@@ -50,6 +50,12 @@ afterEach(() => {
 describe('smart paste', () => {
   it('keeps the space between two formatted words', () => {
     expect(make({ defaultProfile: 'balanced' }).html('<p><b>one</b> <i>two</i></p>\n  <p>a   b</p>')).toBe('<p><b>one</b> <i>two</i></p><p>a b</p>');
+  });
+
+  it.each(['fidelity', 'balanced'] as const)('keeps the spaces Chromium and Safari copy in a span of their own (%s)', (defaultProfile) => {
+    const { editor, html } = make({ defaultProfile });
+    html('<span>a<span> </span></span><i>word</i><span><span class="Apple-converted-space">&nbsp;</span>b</span>');
+    expect(editor.textContent!.replace(/\u00a0/g, ' ')).toBe('a word b');
   });
 
   it('keeps the lines of code', () => {
@@ -108,5 +114,32 @@ describe('smart paste', () => {
     const two = make();
     two.run('cycleSmartPasteProfile');
     expect([one.state().profile, two.state().profile]).toEqual(['fidelity', 'balanced']);
+  });
+});
+
+// Firefox deletes the rest of the line when a paste replaces a selection over a heading and a paragraph.
+describe('pasting over a heading and a paragraph in Firefox', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (document as any).execCommand;
+  });
+
+  it.each([
+    ['text', { 'text/plain': 'new' }],
+    ['HTML', { 'text/html': '<i>new</i>', 'text/plain': 'new' }],
+  ])('joins the two before the browser puts the %s in', (_name, data: Record<string, string>) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; rv:162.0) Gecko/20100101 Firefox/162.0');
+    const { editor } = make();
+    editor.innerHTML = '<h2>Service</h2><p>The <b>bold</b> end</p>';
+    getSelection()!.setBaseAndExtent(editor.querySelector('h2')!.firstChild!, 3, editor.querySelector('p')!.firstChild!, 2);
+    let atInsert = '';
+    (document as any).execCommand = () => {
+      atInsert = editor.innerHTML;
+      return true;
+    };
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: { getData: (type: string) => data[type] ?? '' } });
+    editor.dispatchEvent(event);
+    expect(atInsert).toBe('<h2>Sere <b>bold</b> end</h2>');
   });
 });

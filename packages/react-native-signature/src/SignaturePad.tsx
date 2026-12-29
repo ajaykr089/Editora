@@ -1,14 +1,15 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Image, PixelRatio, Platform, Pressable, Text, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeTouchEvent, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, G, ForeignObject, Image as SvgImage, Path, Rect } from 'react-native-svg';
-import { frameOf, pixelsOf, toPng, toSvg, type PngOptions, type SvgOptions } from './drawing';
-import { emptyDrawing, eraseAt, fitTo, isEmpty, isSigned, placeOn, SIZE, type Box, type Drawing, type Stroke } from './model';
+import { Image, Platform, Pressable, Text, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeTouchEvent, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Circle, G, Path } from 'react-native-svg';
+import { toSvg, type PngOptions, type SvgOptions } from './drawing';
+import { emptyDrawing, eraseAt, fitTo, isEmpty, isSigned, placeOn, SIZE, type Drawing, type Stroke } from './model';
 import { lineDrawn, lineTaken } from './back';
 import { Icon, type IconName } from './icons';
 import { growing } from './outline';
-import { fontOf, Ink } from './Signature';
+import { fontOf, Ink } from './Ink';
 import { Surface } from './Surface';
-import { LABELS, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
+import { usePainter } from './usePainter';
+import { LABELS, useMode, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
 
 export type SignatureTool = 'pen' | 'marker' | 'eraser';
 export type SignatureControl = SignatureTool | 'undo' | 'redo' | 'clear' | 'type';
@@ -77,8 +78,6 @@ export interface SignaturePadProps {
 const CONTROLS: readonly SignatureControl[] = ['undo', 'clear'];
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 const BAR = 52;
-const PHOTO_FAILED = 'The photo could not be loaded.';
-const LARGE = 1000000;
 // Where a swipe can mean "back" on Android, at most.
 const EDGE = 48;
 const isIOS = Platform.OS === 'ios';
@@ -122,12 +121,11 @@ function NameField({ text, getText, onChangeText, ...rest }: NameFieldProps) {
 
 interface Holding { id: string | number; points: number[]; path: () => string; erasing: boolean; from: Drawing; pressed: boolean; edge: boolean }
 interface Line { path: string; color?: string; opacity?: number }
-interface Painter { toDataURL(done: (data: string) => void, options?: object): void }
-interface Picture { drawing: Drawing; frame: Box; photo?: SignaturePhoto; options: PngOptions; width: number; height: number; done: (data: string | null) => void; failed: (error: Error) => void }
 
 export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(function SignaturePad(props, handle) {
   const { value, defaultValue, controls = CONTROLS, colors, penWidth = [1.4, 3.6], markerWidth = 16, eraserWidth = 24, eraseStrokes, photo, guide = !photo, disabled = false, children, height = 200, style, accessibilityLabel, testID } = props;
   const look = useSignatureTheme(props.mode, props.theme);
+  const keyboardAppearance = useMode(props.mode);
   const words = { ...LABELS, ...props.labels };
   const latest = useRef(props);
   latest.current = props;
@@ -343,64 +341,16 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     setTool((last) => (last === 'eraser' ? 'pen' : last));
   }, [change]);
 
-  // A typed name is painted by the phone, which has the fonts, from a copy that is not seen.
-  const [picture, setPicture] = useState<Picture | null>(null);
-  const svg = useRef<Painter | null>(null);
-  const waiting = useRef<Picture | null>(null);
-  // The photo has to be there before the picture is taken.
-  const [loaded, setLoaded] = useState<Picture | null>(null);
-  useEffect(() => {
-    if (!picture) return undefined;
-    waiting.current = picture;
-    if (!picture.photo || loaded === picture) return undefined;
-    const late = setTimeout(() => {
-      if (waiting.current !== picture) return;
-      waiting.current = null;
-      picture.failed(new Error(PHOTO_FAILED));
-      setPicture(null);
-    }, 15000);
-    return () => clearTimeout(late);
-  }, [picture, loaded]);
-  useEffect(() => {
-    if (!picture || (picture.photo && loaded !== picture)) return undefined;
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
-        if (!svg.current) return;
-        // iOS takes the size of the view, times the pixels for each point. On Android that is not exact, but it can be told.
-        svg.current.toDataURL((data) => {
-          if (waiting.current !== picture) return;
-          waiting.current = null;
-          picture.done(data ? `data:image/png;base64,${data.replace(/\s/g, '')}` : null);
-          setPicture(null);
-        }, isIOS ? undefined : { width: picture.width, height: picture.height });
-      });
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
-  }, [picture, loaded]);
-  useEffect(() => () => waiting.current?.done(null), []);
+  const painter = usePainter(look);
+  const { paint } = painter;
 
   useImperativeHandle(handle, () => ({
     clear, undo, redo, setTool, setColor: pick,
     isEmpty: () => isEmpty(now.current),
     getDrawing: () => now.current,
     toSvg: (options) => toSvg(now.current, options),
-    toPng: async (options = {}) => {
-      const taken = now.current;
-      const under = latest.current.photo;
-      if (isEmpty(taken)) return null;
-      // A photo is kept whole.
-      const frame = frameOf(taken, under ? {} : options);
-      const { width, height } = pixelsOf(frame, options);
-      // The phone paints a large picture much faster than JavaScript does.
-      if (!under && !taken.typed?.text.trim() && width * height <= LARGE) return toPng(taken, options);
-      waiting.current?.done(null);
-      return new Promise((done, failed) => setPicture({ drawing: taken, frame, photo: under, options, width, height, done, failed }));
-    },
-  }), [clear, pick, redo, undo]);
+    toPng: (options) => paint(now.current, options, latest.current.photo),
+  }), [clear, paint, pick, redo, undo]);
 
   const [ratio, setRatio] = useState(0);
   const [broken, setBroken] = useState(false);
@@ -578,6 +528,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
       </View>
       {typing ? (
         <NameField
+          keyboardAppearance={keyboardAppearance}
           testID={testID ? `${testID}-name` : undefined}
           text={drawing.typed?.text ?? ''}
           getText={() => now.current.typed?.text ?? ''}
@@ -586,6 +537,8 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           accessibilityLabel={words.typeHint}
           placeholder={words.typeHint}
           placeholderTextColor={look.mutedText}
+          selectionColor={look.accent}
+          cursorColor={look.accent}
           style={{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: look.border, fontSize: 16, fontFamily: look.fontFamily, color: look.text }}
         />
       ) : null}
@@ -595,38 +548,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           {ready ? <View style={{ position: 'absolute', width: area.height, height: BAR, left: (BAR - area.height) / 2, top: (area.height - BAR) / 2, transform: [{ rotate: '90deg' }] }}>{bar}</View> : null}
         </View>
       ) : null}
-      {/* A photo is only loaded on Android when it is drawn, and what cannot be seen at all is not. */}
-      {picture ? (
-        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, overflow: 'hidden', opacity: 0.01 }}>
-          <Svg ref={svg} style={{ position: 'absolute', left: 0, top: 0 }} width={picture.width / PixelRatio.get()} height={picture.height / PixelRatio.get()} viewBox={`${picture.frame.x} ${picture.frame.y} ${picture.frame.width} ${picture.frame.height}`}>
-            {picture.options.background ? <Rect x={picture.frame.x} y={picture.frame.y} width={picture.frame.width} height={picture.frame.height} fill={picture.options.background} /> : null}
-            {/* The pad has its shape. What the photo itself says can be from before it was turned upright. */}
-            {picture.photo && isIOS ? <SvgImage href={picture.photo} width={picture.drawing.width} height={picture.drawing.height} preserveAspectRatio="none" onLoad={() => setLoaded(picture)} /> : null}
-            {/* The SVG would load all of it on Android, too much for its memory. An image is only read as large as it is shown. */}
-            {picture.photo && !isIOS ? (
-              <G transform={`scale(${(picture.drawing.width * PixelRatio.get()) / picture.width})`}>
-                <ForeignObject x={0} y={0} width={picture.width / PixelRatio.get()} height={picture.height / PixelRatio.get()}>
-                  <Image
-                    source={picture.photo}
-                    resizeMethod="resize"
-                    resizeMode="stretch"
-                    fadeDuration={0}
-                    onLoad={() => setLoaded(picture)}
-                    onError={() => {
-                      if (waiting.current !== picture) return;
-                      waiting.current = null;
-                      picture.failed(new Error(PHOTO_FAILED));
-                      setPicture(null);
-                    }}
-                    style={{ width: picture.width / PixelRatio.get(), height: picture.height / PixelRatio.get() }}
-                  />
-                </ForeignObject>
-              </G>
-            ) : null}
-            <Ink drawing={picture.drawing} ink={picture.options.ink ?? '#000000'} font={fontOf(look)} />
-          </Svg>
-        </View>
-      ) : null}
+      {painter.element}
     </View>
   );
 });

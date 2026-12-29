@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-sortable",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Drag and drop for React Native and Expo: sortable lists, grids, tags and Kanban boards that stay smooth when long. No native code to install.",
   "keywords": [
     "drag-and-drop",

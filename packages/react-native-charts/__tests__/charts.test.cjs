@@ -255,6 +255,16 @@ test('points and series have tones', async () => {
   assert.deepEqual(bars().map(({ fill }) => fill), ['#15803d', '#dc2626', '#123456', 'constructor']);
 });
 
+test('one series has the primary color of the app, and several have the palette', async () => {
+  const theme = { tones: { primary: '#0f766e' } };
+  await chart({ type: 'bar', data: [1, 2], theme });
+  assert.deepEqual([...new Set(bars().map(({ fill }) => fill))], ['#0f766e']);
+  await chart({ type: 'bar', data: [1, 2], theme: { ...theme, palette: ['#123456', '#654321'] } });
+  assert.deepEqual([...new Set(bars().map(({ fill }) => fill))], ['#123456']);
+  await chart({ type: 'bar', series: TWO, theme });
+  assert.ok(bars().some(({ fill }) => fill === '#257de0') && !bars().some(({ fill }) => fill === '#0f766e'));
+});
+
 test('stacked bars end at their sum', async () => {
   await chart({ type: 'bar', stacked: true, series: TWO, showValues: true });
   for (const sum of ['15', '30', '22.5', '60']) assert.ok(texts().includes(sum), sum);

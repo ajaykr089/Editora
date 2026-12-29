@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import type { Point, Size } from './geometry';
 
@@ -48,10 +48,47 @@ function byTouch({ onStartShouldSetResponder, onResponderTerminationRequest, ...
  * gone; places in it are off by that. Android asks, but a quick finger is faster than the answer. There, the scroller itself
  * must be touched, so what takes the finger is around it, and places are right as they are.
  */
-export const Guard = memo(function Guard({ width, height, moved, touches }: Size & { moved: { current: Point }; touches: Handlers }) {
+export const Guard = memo(function Guard({ width, height, moved, touches, onWheel }: Size & { moved: { current: Point }; touches: Handlers; /** Something without a finger scrolled: a wheel or a trackpad. */ onWheel?: (x: number, y: number) => void }) {
   const view = useRef<Scroller>(null);
   const back = () => view.current?.scrollTo({ x: isInGuard() ? width : 0, y: height, animated: false });
   const isIn = isInGuard();
+  const rest = { x: isIn ? width : 0, y: height };
+  const last = useRef(rest);
+  /** From the first finger until the scroller is back in its middle. */
+  const isTouched = useRef(false);
+  const isDown = useRef(false);
+  /** A new scroller tells of places it is not in yet, or was in with the size before. That is no wheel. */
+  const isNew = useRef(true);
+  const isHome = ({ x, y }: Point) => Math.abs(x - rest.x) < 1 && Math.abs(y - rest.y) < 1;
+  useLayoutEffect(() => {
+    isNew.current = true;
+    isTouched.current = isDown.current = false;
+    last.current = rest;
+    const timer = setTimeout(() => {
+      isNew.current = false;
+      if (!isDown.current && !isHome(last.current)) back();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [width, height]);
+  const lifted = () => {
+    isDown.current = false;
+    // After a tap nothing tells that it is at rest, as it never left.
+    if (isHome(last.current)) isTouched.current = false;
+    if (!isIn) back();
+  };
+  const scrolled = ({ nativeEvent: { contentOffset } }: { nativeEvent: { contentOffset: Point } }) => {
+    if (isIn) moved.current = contentOffset;
+    const { x, y } = last.current;
+    last.current = contentOffset;
+    if (isHome(contentOffset)) {
+      if (!isDown.current) isTouched.current = false;
+      return;
+    }
+    if (isTouched.current || isNew.current) return;
+    onWheel?.(contentOffset.x - x, contentOffset.y - y);
+    // Android tells of no end of it. Back before the end of the scroller, where the page would go on.
+    if (!isIn && Math.abs(contentOffset.y - rest.y) > height / 4) back();
+  };
   return (
     <ScrollView
       ref={view}
@@ -74,9 +111,10 @@ export const Guard = memo(function Guard({ width, height, moved, touches }: Size
       contentOffset={{ x: isIn ? width : 0, y: height }}
       // Told in the order things happen, so it is up to date when the next finger comes.
       scrollEventThrottle={1}
-      onScroll={isIn ? ({ nativeEvent: { contentOffset } }: { nativeEvent: { contentOffset: Point } }) => void (moved.current = contentOffset) : undefined}
-      onTouchEnd={isIn ? undefined : back}
-      onTouchCancel={isIn ? undefined : back}
+      onScroll={scrolled}
+      onTouchStart={() => (isDown.current = isTouched.current = true)}
+      onTouchEnd={lifted}
+      onTouchCancel={lifted}
       onScrollEndDrag={back}
       onMomentumScrollEnd={back}
       style={{ position: 'absolute', left: 0, top: 0, width, height }}

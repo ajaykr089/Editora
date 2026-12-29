@@ -12,7 +12,8 @@ export interface SortableColumn<T> {
 }
 
 export interface SortableBoardProps<T, C extends SortableColumn<T>> extends Omit<GroupProps, 'onMove'> {
-  columns: readonly C[];
+  /** `C & …` lets TypeScript read the type of the items from the columns. */
+  columns: readonly (C & SortableColumn<T>)[];
   keyExtractor: (item: T, index: number) => string;
   renderItem: (info: SortableItemInfo<T> & { column: C }) => ReactElement | null;
   /** With new columns, of which only those that changed are new objects. */

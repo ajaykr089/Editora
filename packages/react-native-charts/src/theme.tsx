@@ -18,6 +18,9 @@ export interface ChartTheme {
   fontFamily?: string;
 }
 
+/** The theme in use. `single` is for what has one color only: a chart with one series, a sparkline, a gauge, a heatmap. */
+export type UsedTheme = ChartTheme & { single: string };
+
 export type ChartThemeOptions = Partial<Omit<ChartTheme, 'tones'>> & { tones?: Partial<ChartTheme['tones']> };
 
 // The order matters: neighbors can be told apart with every kind of color blindness.
@@ -51,14 +54,16 @@ export function ChartProvider({ mode, theme, children }: Settings & { children?:
 const given = <T extends object>(options: T | undefined): Partial<T> => Object.fromEntries(Object.entries(options ?? {}).filter(([, value]) => value !== undefined)) as Partial<T>;
 const merge = (a: ChartThemeOptions = {}, b: ChartThemeOptions = {}): ChartThemeOptions => ({ ...given(a), ...given(b), tones: { ...given(a.tones), ...given(b.tones) } });
 
-export function useChartTheme(own: Settings = {}): ChartTheme {
+export function useChartTheme(own: Settings = {}): UsedTheme {
   const above = useContext(Context);
   const scheme = useColorScheme();
   const mode = own.mode ?? above.mode ?? (scheme === 'dark' ? 'dark' : 'light');
   return useMemo(() => {
     const base = mode === 'dark' ? darkTheme : lightTheme;
     const chosen = merge(above.theme, own.theme);
-    return { ...base, ...chosen, tones: { ...base.tones, ...chosen.tones } } as ChartTheme;
+    const tones = { ...base.tones, ...chosen.tones };
+    // With no palette of its own, an app that set its primary color expects to see it.
+    return { ...base, ...chosen, tones, single: chosen.palette?.[0] ?? tones.primary } as UsedTheme;
   }, [mode, above.theme, own.theme]);
 }
 

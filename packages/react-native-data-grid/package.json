@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-data-grid",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A data grid for React Native and Expo: thousands of rows and dozens of columns, pinned columns, sorting, filters, search, totals, selection, column resizing, spreadsheet editing with copy, paste, fill and undo, groups with subtotals, tree rows, detail rows, merged cells, conditional formatting, CSV and Excel files, light and dark themes, right-to-left and screen readers. No other dependencies and no native code.",
   "keywords": [
     "editora",

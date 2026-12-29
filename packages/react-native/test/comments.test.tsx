@@ -150,6 +150,9 @@ describe('comments', () => {
     expect(onChange.mock.lastCall![0][0].replies[0]).toMatchObject({ text: 'Yes, all', editedAt: expect.any(String) });
     expect(has('Yes, all')).toBe(true);
     press('Delete: Yes, all');
+    expect(system.asked).toEqual(['light']);
+    act(() => editor.configure({ theme: 'dark' }));
+    expect(screen.getByRole('textbox')).toHaveProperty('dataset.keyboard', 'dark');
     expect(onChange.mock.lastCall![0][0].replies).toEqual([]);
     press('Resolve');
     expect(last('comments')).toMatchObject({ record: true, set: [{ id: 'a', resolved: true }] });

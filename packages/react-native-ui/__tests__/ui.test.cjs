@@ -201,6 +201,32 @@ test('checkbox, switch, radio buttons and segments', async () => {
   assert.equal(find('tab', 'Two').getAttribute('aria-selected'), 'true');
 });
 
+test('a part of a segmented control is as wide as its word in bold, and says it once', async () => {
+  const options = [{ value: 'a', label: 'Red' }, { value: 'b', label: 'Orange' }];
+  await show(h(ui.UIProvider, null, h(ui.SegmentedControl, { label: 'Color', options, value: 'a', onChange() {} })));
+  const part = find('tab', 'Orange');
+  assert.equal(part.getAttribute('aria-label'), 'Orange');
+  assert.equal(part.children.length, 2);
+  // `flex: 1` would make all equally wide, however long their words are.
+  const look = JSON.parse(part.dataset.look);
+  assert.equal(look.flex, undefined);
+  assert.equal(look.flexGrow, 1);
+});
+
+test('the knob of a switch that is on gets its color once it is on the screen: iOS 26 forgets an earlier one', async () => {
+  const drawn = [];
+  const { Switch } = native;
+  native.Switch = (props) => (drawn.push(props.thumbColor), Switch(props));
+  native.Platform.OS = 'ios';
+  await show(h(ui.UIProvider, { mode: 'light', theme: { colors: { primary: '#ffc53d' } } }, h(ui.Switch, { label: 'Sync', checked: true, onChange() {} })));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 450)));
+  native.Switch = Switch;
+  native.Platform.OS = 'android';
+  const { onSolid } = ui.createTheme('light', { colors: { primary: '#ffc53d' } }).tones.primary;
+  assert.equal(drawn[0], '#ffffff');
+  assert.equal(drawn.at(-1), onSolid);
+});
+
 test('select: search without accents, choose, and close', async () => {
   const log = [];
   const options = ['Åland', 'Brasil', 'Côte d’Ivoire', 'Danmark', 'España', 'France', 'Ghana', 'Haïti', 'India', 'Japan', 'Kenya'].map((label) => ({ value: label.slice(0, 2), label }));
@@ -366,6 +392,25 @@ test('toasts are drawn in the window in front, and keep their time', async (t) =
   assert.ok(page.textContent.includes('Saved'), 'a new window does not start the time again, nor cut it short');
   await pass(20);
   assert.ok(!page.textContent.includes('Saved'));
+});
+
+test('a toast stays above a bar at the bottom while that bar is there', async () => {
+  let toast;
+  const Use = () => ((toast = ui.useToast()), null);
+  const Bar = ({ space }) => (ui.useToastOffset(space), null);
+  const at = (...bars) => h(ui.UIProvider, { insets: { bottom: 34 } }, h(Use), ...bars.map(([key, space]) => h(Bar, { key, space })));
+  await show(at(['tabs', 50]));
+  await act(async () => { toast.show({ message: 'Saved', duration: 0 }); });
+  const bottom = () => JSON.parse(all('[data-type=View]').find((node) => JSON.parse(node.dataset.look).position === 'absolute').dataset.look).bottom;
+  assert.equal(bottom(), 34 + 8 + 50);
+  await show(at(['tabs', 50], ['toolbar', 64]));
+  assert.equal(bottom(), 34 + 8 + 64, 'the bar that came last counts');
+  await show(at(['tabs', 50], ['toolbar', undefined]));
+  assert.equal(bottom(), 34 + 8 + 50, 'a screen that is not in front asks for nothing');
+  await show(at(['tabs', 40]));
+  assert.equal(bottom(), 34 + 8 + 40, 'and it follows the height');
+  await show(at());
+  assert.equal(bottom(), 34 + 8);
 });
 
 test('a toast is not under the keyboard', async () => {
@@ -647,4 +692,37 @@ test('a floating label rests in the field and makes room for the text', async ()
 test('a field without a value prop moves its floating label too', async () => {
   await show(h(ui.UIProvider, null, h(ui.TextField, { label: 'Name', floatingLabel: true, defaultValue: 'Ada' })));
   assert.equal(all('[data-type=View]').map(lookOf).find((look) => 'transform' in look).maxWidth, '100%');
+});
+
+test('the other packages get colors that can be read, with any brand color', () => {
+  const brands = ['#1d4ed8', '#ffc53d', '#ffff00', '#000000', '#ffffff', '#777777', 'rgb(255, 0, 128)'];
+  for (const mode of ['light', 'dark']) for (const primary of brands) {
+    const theme = ui.createTheme(mode, { colors: { primary } });
+    const { editor, viewer, aiReview, charts, signature, workflow } = ui.toEditoraProps(theme);
+    const { theme: steps } = workflow;
+    const pairs = {
+      'editor link': [editor.colors.link, theme.colors.background], 'editor tick': [editor.colors.onPrimary, editor.colors.primary],
+      'editor bar': [editor.barColors.text, editor.barColors.background], 'editor active': [editor.barColors.activeText, editor.barColors.activeBackground],
+      'viewer mention': [viewer.theme.colors.mentionText, viewer.theme.colors.mentionBackground], 'viewer tick': [viewer.theme.colors.checkmark, viewer.theme.colors.checkbox],
+      'review button': [aiReview.colors.accentText, aiReview.colors.accent], 'review inserted': [aiReview.colors.insertedText, aiReview.colors.insertedBackground],
+      'review deleted': [aiReview.colors.deletedText, aiReview.colors.deletedBackground], 'review current': [aiReview.colors.text, aiReview.colors.currentBackground],
+      'chart line': [charts.theme.tones.primary, charts.theme.background], 'chart text': [charts.theme.mutedText, charts.theme.background], 'signature button': [signature.theme.accentText, signature.theme.accent],
+      'review words': [aiReview.colors.accent, aiReview.colors.background], 'signature words': [signature.theme.accent, signature.theme.background],
+      'workflow button': [steps.onAccent, steps.accent], 'workflow note': [steps.noteText, steps.note], 'workflow accent': [steps.accent, steps.card],
+      ...Object.fromEntries(Object.entries(steps.tones).map(([name, tone]) => [`workflow ${name}`, [steps.onAccent, tone]])),
+    };
+    for (const [name, [color, under]] of Object.entries(pairs)) assert.ok(contrast(color, under) >= 4.5, `${name}, ${mode}, ${primary}: ${contrast(color, under).toFixed(2)}`);
+  }
+});
+
+test('the other packages follow the mode, radius and fonts of the app, and get no empty names', async () => {
+  const looks = ui.toEditoraProps(ui.createTheme('dark', { radius: 14, fonts: { regular: 'Inter', bold: 'Inter Bold' } }));
+  assert.deepEqual([looks.editor.theme, looks.composer.colorScheme, looks.dataGrid.mode, looks.charts.mode, looks.signature.mode, looks.aiReview.colorScheme], Array(6).fill('dark'));
+  assert.deepEqual([looks.dataGrid.theme.radius, looks.charts.theme.fontFamily, looks.composer.theme.boldFontFamily, looks.viewer.theme.fontFamily], [14, 'Inter', 'Inter Bold', { regular: 'Inter', bold: 'Inter Bold' }]);
+  let first;
+  const Look = () => ((first = ui.useEditoraProps()), null);
+  await show(h(ui.UIProvider, { mode: 'light' }, h(Look)));
+  const before = first;
+  await show(h(ui.UIProvider, { mode: 'light' }, h(Look)));
+  assert.equal(first, before, 'the same theme gives the same props, so nothing is drawn again');
 });

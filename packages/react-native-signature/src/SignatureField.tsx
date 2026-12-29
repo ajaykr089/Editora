@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
-import { Alert, I18nManager, KeyboardAvoidingView, Modal, Platform, Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { Alert, I18nManager, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { isStrayBack } from './back';
 import { Icon } from './icons';
 import { isEmpty, type Drawing } from './model';
-import { Signature } from './Signature';
+import { Signature, type SignatureHandle } from './Signature';
 import { SignaturePad, type SignatureControl } from './SignaturePad';
-import { LABELS, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
+import { LABELS, useMode, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
 
 // From right to left, iOS puts a text in English at the left. `left` means the start there.
 const atStart = () => (Platform.OS === 'ios' && I18nManager.isRTL ? ({ textAlign: 'left' } as const) : undefined);
@@ -38,8 +38,11 @@ const CONTROLS: readonly SignatureControl[] = ['type', 'undo', 'clear'];
 const TURNS = ['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right'];
 
 /** A field for a form. It shows the signature, and opens a pad as large as the screen to sign on. */
-export function SignatureField({ value, onChange, label, error, disabled = false, controls = CONTROLS, colors, penColor, penWidth, height = 120, mode, theme, labels, style, testID }: SignatureFieldProps) {
+export const SignatureField = forwardRef<SignatureHandle, SignatureFieldProps>(function SignatureField({ value, onChange, label, error, disabled = false, controls = CONTROLS, colors, penColor, penWidth, height = 120, mode, theme, labels, style, testID }, handle) {
+  const shown = useRef<SignatureHandle>(null);
+  useImperativeHandle(handle, () => ({ toPng: async (options) => (await shown.current?.toPng(options)) ?? null }), []);
   const look = useSignatureTheme(mode, theme);
+  const userInterfaceStyle = useMode(mode);
   const words = { ...LABELS, ...labels };
   const screen = useWindowDimensions();
   const [open, setOpen] = useState(false);
@@ -51,6 +54,8 @@ export function SignatureField({ value, onChange, label, error, disabled = false
   const start = () => {
     before.current = value ?? null;
     setDraft(value ?? null);
+    // Android would open it again for the field that had the focus, over what comes after the signature.
+    Keyboard.dismiss();
     setOpen(true);
   };
   const close = () => setOpen(false);
@@ -59,7 +64,7 @@ export function SignatureField({ value, onChange, label, error, disabled = false
     Alert.alert(words.discardTitle, undefined, [
       { text: words.keep, style: 'cancel' },
       { text: words.discard, style: 'destructive', onPress: close },
-    ], { cancelable: true });
+    ], { cancelable: true, userInterfaceStyle });
   };
   const { width, height: long } = screen;
   // Turned on a phone that is held upright. A tablet is wide enough as it is, and there the pad need not fill it.
@@ -89,7 +94,7 @@ export function SignatureField({ value, onChange, label, error, disabled = false
           })}
         >
           {signed ? (
-            <Signature drawing={value} trim mode={mode} theme={theme} style={{ height: height - 26, maxWidth: '78%' }} />
+            <Signature ref={shown} drawing={value} trim mode={mode} theme={theme} style={{ height: height - 26, maxWidth: '78%' }} />
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="pen" color={look.accent} size={20} />
@@ -134,4 +139,4 @@ export function SignatureField({ value, onChange, label, error, disabled = false
       </Modal>
     </View>
   );
-}
+});

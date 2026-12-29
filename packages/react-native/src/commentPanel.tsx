@@ -4,7 +4,7 @@ import type { CommentReply, CommentThread } from './comments';
 import type { EditorController } from './controller';
 import type { CommentMark } from './protocol';
 import { Avatar, Button, Field, useColors, type BarColors, type BarProps } from './ui';
-import { useComments, useEditorState } from './useEditora';
+import { useComments, useEditorState, useEditorTheme } from './useEditora';
 
 export interface CommentLabels {
   comments: string;
@@ -226,6 +226,7 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
       sent.current = true;
     }
   };
+  const theme = useEditorTheme(editor);
   const askToDelete = (replyId?: string) =>
     Alert.alert(text.deleteQuestion, undefined, [
       { text: text.keep, style: 'cancel' },
@@ -237,7 +238,7 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
           if (editing) stopEditing();
         },
       },
-    ]);
+    ], { userInterfaceStyle: theme });
 
   const open = threads.filter(({ resolved }) => !resolved);
   const resolved = threads.filter((item) => item.resolved);
@@ -327,6 +328,7 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
       {hasField ? (
         <View style={styles.composer}>
           <Field
+            editor={editor}
             // The field that opens for an edit is another one: it takes the focus.
             key={editing ? `edit ${editing.replyId ?? ''}` : 'write'}
             style={[styles.input, { color: colors.text, borderColor: colors.border }]}

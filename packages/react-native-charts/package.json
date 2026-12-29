@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-charts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Charts for React Native and Expo: line, bar, area, pie, donut, candlestick, radar, gauge, heat map and sparkline, with touch, zoom and dark mode.",
   "keywords": [
     "react-native-charts",

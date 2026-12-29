@@ -57,6 +57,15 @@ export interface WorkflowNote {
   width?: number;
   height?: number;
   text: string;
+  /**
+   * A group: a frame around these steps, with `text` as its title. It is kept as a note, for the web builder keeps notes
+   * with all that is in them, and shows this one at the same place. A step is in one group at most.
+   */
+  steps?: string[];
+  /** The group is drawn as one card, and what is in it is hidden. */
+  folded?: boolean;
+  /** The color of a group. */
+  tone?: WorkflowTone;
 }
 export interface WorkflowGraph {
   nodes: WorkflowNode[];
@@ -195,6 +204,8 @@ export interface WorkflowRun {
   duration?: number;
   /** By the id of the step. A step that is not here was skipped. */
   steps: Record<string, WorkflowRunStep>;
+  /** By the id of the line: whether the run went along it. The runner fills it in. A line that is not here was taken when both its ends ran. */
+  edges?: Record<string, 'taken' | 'dead'>;
 }
 
 /** What is selected: several steps, one line or one note. */

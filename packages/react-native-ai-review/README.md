@@ -48,28 +48,15 @@ The person chooses an action, or types their own, and which paragraphs to change
 
 `AIReviewPanel` is the same without the modal, for a screen of your own.
 
-With the Editora editor, ask it for the text first and give the result back:
+With [the Editora editor](https://www.npmjs.com/package/@editora/react-native) 0.3 or later, ask it for the text first and give the result back:
 
 ```tsx
 const html = await editor.getHTML();
 // ...and in onApply:
-editor.setHTML(next);
+const applied = await editor.replaceHTML(next, { from: html });
 ```
 
-`setHTML` loads a document afresh, so the editor's own Undo does not go back to the text before the review. Keep that text, and offer the way back yourself until the person types again:
-
-```tsx
-const [before, setBefore] = useState<string>();
-
-// in onApply:
-setBefore(html);
-editor.setHTML(next);
-
-// next to the editor, whose onChange calls setBefore(undefined):
-{before !== undefined && <Button title="Undo AI changes" onPress={() => { editor.setHTML(before); setBefore(undefined); }} />}
-```
-
-In a document that several people write in at the same time, the editor refuses `setHTML`, so a review cannot be applied there.
+All changes are one step for the editor's Undo, also in a document that several people write in. `applied` is `false`, and nothing changes, when the text is no longer the one that was reviewed.
 
 ## Your server
 

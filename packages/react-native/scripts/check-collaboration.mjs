@@ -692,6 +692,26 @@ const checks = {
     const cat = await (await g.phone('Cat', { comments: {} })).joined();
     await until(() => seen(cat), 'Why?/Because/Indeed/ About all of it/', 'Cat reads');
   },
+  async 'replaces the text for everyone, unless someone has changed it since'(g) {
+    const ana = await (await g.phone('Ana', { config: { html: '<p>The boler</p><p>was drity</p><p>End</p>' } })).joined();
+    const ben = await (await g.phone('Ben', { browser: 'webkit' })).joined();
+    const vic = await (await g.phone('Vic', { role: 'viewer' })).joined();
+    await ben.shows('The boler|was drity|End');
+    const from = await ana.editor.getHTML();
+    await ben.caret('End', 3);
+    await ben.type('!');
+    await ana.has((html) => html.includes('End!'));
+    assert.equal(await ana.editor.replaceHTML('<p>Too late</p>', { from }), false);
+    assert.equal(await vic.editor.replaceHTML('<p>Not mine</p>'), false);
+    assert.equal(await ana.editor.replaceHTML('<h2>Report</h2><p>The boiler</p><p>was dirty</p><p>End!</p>', { from: await ana.editor.getHTML() }), true);
+    await ben.shows('Report|The boiler|was dirty|End!');
+    await ben.caret('End!', 4);
+    await ben.type('?');
+    await ana.has((html) => html.includes('End!?'));
+    ana.editor.run('undo');
+    await ben.shows('The boler|was drity|End!?');
+    await ana.shows('The boler|was drity|End!?');
+  },
   async 'another room has nothing of the one before'(g) {
     const ana = await (await g.phone('Ana', { config: { html: '<p>First</p>' }, comments: {} })).joined();
     const ben = await (await g.phone('Ben')).joined();

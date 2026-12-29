@@ -231,7 +231,10 @@ export function Toolbar<Row>({ grid, look, menu, openMenu, testID }: Shared<Row>
             value={grid.search}
             onChangeText={grid.setSearch}
             placeholder={labels.search}
+            keyboardAppearance={look.dark ? 'dark' : 'light'}
             placeholderTextColor={colors.mutedText}
+            selectionColor={colors.primaryText}
+            cursorColor={colors.primaryText}
             accessibilityLabel={labels.search}
             autoCorrect={false}
             autoCapitalize="none"

@@ -1,3 +1,4 @@
+import type { WorkflowRunStatus } from './run';
 import type { WorkflowTone } from './types';
 
 export interface WorkflowTheme {
@@ -53,3 +54,6 @@ export const DARK: WorkflowTheme = {
 export type WorkflowThemeProp = 'light' | 'dark' | WorkflowTheme;
 export const themeOf = (theme: WorkflowThemeProp | undefined, scheme: string | null | undefined): WorkflowTheme =>
   typeof theme === 'object' ? theme : (theme ?? scheme) === 'dark' ? DARK : LIGHT;
+
+export const statusColor = (status: WorkflowRunStatus, theme: WorkflowTheme): string =>
+  status === 'success' ? theme.success : status === 'error' ? theme.danger : status === 'warning' || status === 'waiting' ? theme.warning : status === 'running' ? theme.accent : theme.muted;

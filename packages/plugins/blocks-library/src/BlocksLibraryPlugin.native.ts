@@ -1,3 +1,4 @@
+import { joinSelectedBlocks } from '../../shared/firefoxJoin';
 import { getInsertionBlock, isEmptyParagraph } from '../../shared/blockPlacement';
 import { BLOCK_ELEMENTS } from '../../shared/blockText';
 import type { Plugin } from '@editora/core';
@@ -1143,6 +1144,7 @@ function insertHTMLAtSelection(editor: HTMLElement, html: string): boolean {
     return true;
   }
 
+  joinSelectedBlocks(editor);
   try {
     if (document.execCommand('insertHTML', false, html)) {
       rememberEditorSelection(editor);

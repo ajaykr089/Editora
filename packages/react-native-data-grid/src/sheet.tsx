@@ -43,16 +43,19 @@ export function Choice({ look, label, on, onPress, role, icon }: { look: Look; l
 /** Fields begin where the language does, whatever is typed first. */
 export const begin = () => ({ textAlign: I18nManager.isRTL ? 'right' : 'left' });
 
-export function Input({ look: { colors, radius, font }, wide, label, value, onChange, error, ...rest }: { look: Look; /** Shares its line with others. */ wide?: boolean; label: string; value: string; onChange: (text: string) => void; error?: string; placeholder?: string; keyboardType?: string; onSubmitEditing?: () => void }) {
+export function Input({ look: { dark, colors, radius, font }, wide, label, value, onChange, error, ...rest }: { look: Look; /** Shares its line with others. */ wide?: boolean; label: string; value: string; onChange: (text: string) => void; error?: string; placeholder?: string; keyboardType?: string; onSubmitEditing?: () => void }) {
   return (
     <View style={[sheet.input, wide && { flexBasis: 0 }]}>
       <Text style={{ color: colors.mutedText, fontSize: 13, ...font }}>{label}</Text>
       <TextInput
         {...rest}
+        keyboardAppearance={dark ? 'dark' : 'light'}
         value={value}
         onChangeText={onChange}
         accessibilityLabel={error ? `${label}, ${error}` : label}
         placeholderTextColor={colors.mutedText}
+        selectionColor={colors.primaryText}
+        cursorColor={colors.primaryText}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="done"

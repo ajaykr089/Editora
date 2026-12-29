@@ -72,7 +72,8 @@ test('statuses, texts, times and the way it took are those of the web builder', 
       const status = ['success', 'warning', 'error', 'running', 'skipped', 'pending'][random(6)];
       steps[id] = { status, ...(random(4) ? { startedAt: random(5) * 100 } : {}), ...(random(3) ? { duration: random(9000) } : {}), ...(random(3) ? {} : { summary: 'Score 7' }), ...(random(3) ? {} : { statusLabel: 'Went well' }) };
     }
-    const run = { id: `r${turn}`, steps };
+    const known = Object.fromEntries(edges.filter(() => !random(3)).map(({ id }) => [id, random(2) ? 'taken' : 'dead']));
+    const run = { id: `r${turn}`, steps, ...(turn % 2 ? { edges: known } : {}) };
     const graph = { nodes, edges };
     const host = window.document.body.appendChild(window.document.createElement('div'));
     const builder = new WorkflowBuilder(host, { value: graph, stepTypes: TYPES, mode: 'run', run });
@@ -114,6 +115,9 @@ test('news of a run draws only what changed', () => {
   assert.deepEqual(news({ run: { id: '1', steps: { a: { status: 'success', startedAt: 0, duration: 5 }, b: { status: 'running', startedAt: 5 } } } }), ['edge:ab', 'edge:bc', 'node:a', 'node:b', 'paint']);
   assert.equal(engine.state('c'), c);
   assert.equal(engine.lineState('ab').isTaken, true);
+  // The same steps, and now it is known that the run did not go that way.
+  assert.deepEqual(news({ run: { ...props.run, edges: { ab: 'dead' } } }), ['edge:ab', 'node:a', 'paint']);
+  assert.equal(engine.lineState('ab').isTaken, false);
   assert.deepEqual(news({ waiting: ['b'] }), ['edge:ab', 'edge:bc', 'node:b', 'paint']);
   assert.equal(engine.state('b').look.run.status, 'waiting');
   give({ run: null, waiting: [] });

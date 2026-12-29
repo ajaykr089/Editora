@@ -260,7 +260,7 @@ export const Charts = ({ children }: { children: ReactNode }) => (
 );
 ```
 
-The eight colors of the default `palette` are ordered so that neighbors can be told apart with every kind of color blindness, in light and dark. A series after the last color is gray. A `tone` on a series or point is `primary`, `accent`, `info`, `success`, `warning`, `danger`, `neutral`, or any color. The other parts of the theme are `text`, `mutedText`, `grid`, `axis`, `border` and `tones`. With `@editora/react-native-ui`, pass its colors: `theme={{ background: colors.raised, text: colors.text, mutedText: colors.mutedText, border: colors.border }}`.
+The eight colors of the default `palette` are ordered so that neighbors can be told apart with every kind of color blindness, in light and dark. A series after the last color is gray. A `tone` on a series or point is `primary`, `accent`, `info`, `success`, `warning`, `danger`, `neutral`, or any color. A chart with one series, a sparkline, a gauge and a heatmap have the `primary` tone, or the first color of your `palette`: set `tones: { primary: '#0f766e' }` and they are in the color of your app. The other parts of the theme are `text`, `mutedText`, `grid`, `axis`, `border` and `tones`. With `@editora/react-native-ui`, `useEditoraProps().charts` has them all: `<ChartProvider {...useEditoraProps().charts}>`.
 
 ## Your own tooltip
 
