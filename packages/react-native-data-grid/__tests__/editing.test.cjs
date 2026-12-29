@@ -344,6 +344,20 @@ test('a grid nobody can edit is as it was', async () => {
   assert.ok(!named('Undo') && !find('g-range'));
 });
 
+test('the rows keep a height while a cell is written in, also when the page leaves none', async () => {
+  await open();
+  const least = () => {
+    for (let node = find('g-rows'); node?.props; node = node.parentElement) if (flat(node.props.style)?.minHeight) return flat(node.props.style).minHeight;
+    return undefined;
+  };
+  assert.equal(least(), undefined);
+  await run((cells) => cells.select(at(0, 'count')));
+  await run((cells) => cells.edit());
+  assert.ok(least() >= 44, `at least a row, not ${least()}`);
+  await run((cells) => cells.cancel());
+  assert.equal(least(), undefined);
+});
+
 test('the row under the keyboard comes above it', async () => {
   const many = Array.from({ length: 50 }, (_, index) => ({ id: index, name: `m${index}`, count: index }));
   await open({ given: many });

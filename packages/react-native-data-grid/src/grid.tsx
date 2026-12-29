@@ -1207,7 +1207,8 @@ export function Table<Row>(
     <View ref={view} collapsable={false} style={styles.grid} testID={testID} onLayout={measure}>
       {hardwareKeys && cells.active && !editing && !reader && <Keys cells={cells} testID={testID} />}
       {band(headerHeight, styles.header, titles)}
-      <View style={styles.fill}>
+      {/* With no height, Android takes the focus from the field. A `KeyboardAvoidingView` leaves none for a moment. */}
+      <View style={[styles.fill, editing && { minHeight: rowHeight }]}>
         {size.width > 0 && (
           <View style={styles.empty}>
             <Animated.View style={linesMove}>
