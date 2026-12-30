@@ -1,5 +1,16 @@
 # Change Log
 
+## 1.11.0
+
+### Minor Changes
+
+- 8b37627: Joining two blocks no longer loses text in Firefox. With Backspace at the start of a paragraph below a heading (or Delete at the end of the heading), Firefox kept the text up to the first bold word, link or other inline element and deleted the rest of the line. The same happened between a list and a paragraph, and when a selection over two kinds of blocks was deleted, cut, dragged away, typed over or replaced by a paste, with the smart paste plugin and `insertBlockSnippet` of the blocks library too. The editor now makes these joins itself in Firefox, as one undo step with the caret at the join. Other browsers are not affected. For editors built on the core package: `keepTextInFirefoxJoin` and `joinSelectedBlocks` are exported.
+
+### Patch Changes
+
+- fe1c8b8: Joining two blocks gives the moved text the look of the block it joins. Backspace at the start of a paragraph below a heading (or Delete at the end of the heading, or deleting a selection over both) left `<span style="font-size: 16px; color: rgb(51, 51, 51)">` around the text: small text in a heading, in a color that was wrong in the other color mode. Styles set on the text itself stay, also on bold text and links, and so does a color or size just chosen for typing. `rememberInlineStyles` takes the `inputType` of the event as an optional second argument.
+- b642cb1: Undo puts dragged text back in Safari. Only the drop was recorded there, so after dragging a selection to another place no number of undos returned it to where it was.
+
 ## 1.10.0
 
 ### Minor Changes

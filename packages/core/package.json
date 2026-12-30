@@ -1,6 +1,6 @@
 {
   "name": "@editora/core",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Rich text editor (WYSIWYG) for any framework: plugins, an accessible toolbar and TypeScript types. Works with plain JavaScript, React, Vue and Angular.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
