@@ -21,6 +21,8 @@ Primary URL: `https://storybook.editorakit.dev`
 ## 1. Editor (Web Component) - Basic
 
 <iframe
+  title="Editor (Web Component) - Basic, live example"
+  loading="lazy"
   src="https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component--basic&full=1"
   width="100%"
   height="620"
@@ -32,28 +34,34 @@ Direct link: `https://storybook.editorakit.dev/?path=/story/editor-rich-text-edi
 ## 2. Editor - Multiple Instances
 
 <iframe
-  src="https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component--multiple-editors&full=1"
+  title="Editor - Multiple Instances, live example"
+  loading="lazy"
+  src="https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component-patterns-state--multiple-editors&full=1"
   width="100%"
   height="760"
   style={{ border: '1px solid var(--ifm-toc-border-color)', borderRadius: '12px', background: '#fff' }}
 ></iframe>
 
-Direct link: `https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component--multiple-editors`
+Direct link: `https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component-patterns-state--multiple-editors`
 
 ## 3. Editor - Theme Switcher
 
 <iframe
-  src="https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component--test-7-theme-switcher-editor-only&full=1"
+  title="Editor - Theme Switcher, live example"
+  loading="lazy"
+  src="https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component-patterns-state--theme-switcher-editor-only&full=1"
   width="100%"
   height="760"
   style={{ border: '1px solid var(--ifm-toc-border-color)', borderRadius: '12px', background: '#fff' }}
 ></iframe>
 
-Direct link: `https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component--test-7-theme-switcher-editor-only`
+Direct link: `https://storybook.editorakit.dev/?path=/story/editor-rich-text-editor-web-component-patterns-state--theme-switcher-editor-only`
 
 ## 4. Light Code Editor
 
 <iframe
+  title="Light Code Editor, live example"
+  loading="lazy"
   src="https://storybook.editorakit.dev/?path=/story/ui-components-light-code-editor--feature-showcase&full=1"
   width="100%"
   height="760"
@@ -65,6 +73,8 @@ Direct link: `https://storybook.editorakit.dev/?path=/story/ui-components-light-
 ## 5. Toast Package
 
 <iframe
+  title="Toast Package, live example"
+  loading="lazy"
   src="https://storybook.editorakit.dev/?path=/story/ui-components-toast-notifications--toast-showcase&full=1"
   width="100%"
   height="760"
@@ -76,6 +86,8 @@ Direct link: `https://storybook.editorakit.dev/?path=/story/ui-components-toast-
 ## 6. Icons Catalog
 
 <iframe
+  title="Icons Catalog, live example"
+  loading="lazy"
   src="https://storybook.editorakit.dev/?path=/story/ui-icons-catalog--all-icons&full=1"
   width="100%"
   height="760"
@@ -89,6 +101,8 @@ Direct link: `https://storybook.editorakit.dev/?path=/story/ui-icons-catalog--al
 ### Data Table
 
 <iframe
+  title="Data table, live example"
+  loading="lazy"
   src="https://storybook.editorakit.dev/?path=/story/ui-datatable--users-table&full=1"
   width="100%"
   height="760"
@@ -100,6 +114,8 @@ Direct link: `https://storybook.editorakit.dev/?path=/story/ui-datatable--users-
 ### Dialog
 
 <iframe
+  title="Dialog, live example"
+  loading="lazy"
   src="https://storybook.editorakit.dev/?path=/story/ui-dialog--default&full=1"
   width="100%"
   height="620"

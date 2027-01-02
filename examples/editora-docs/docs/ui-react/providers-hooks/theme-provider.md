@@ -536,6 +536,6 @@ Access theme tokens directly in CSS.
 
 ## Related Components
 
-- [UI React Overview](../) - Main entry point for the ui-react docs
+- [UI React Overview](/docs/ui-react) - Main entry point for the ui-react docs
 - [Alert](../interactive/alert) - Theme-aware semantic messaging component
 - [Dialog](../interactive/dialog) - Modal surface that uses theme tokens
