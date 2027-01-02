@@ -33,4 +33,10 @@ function Table(props: React.ComponentProps<"table">): JSX.Element {
   );
 }
 
-export default { ...MDXComponents, table: Table, AddWithCli };
+// The boxes of a "- [ ]" list have no label of their own, so a screen reader would only say "checkbox".
+function Input(props: React.ComponentProps<"input">): JSX.Element {
+  const label = props.type === "checkbox" ? (props.checked ? "Done" : "Not done") : undefined;
+  return <input aria-label={label} {...props} />;
+}
+
+export default { ...MDXComponents, table: Table, input: Input, AddWithCli };

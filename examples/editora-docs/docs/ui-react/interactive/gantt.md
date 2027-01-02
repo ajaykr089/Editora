@@ -146,5 +146,4 @@ The toolbar has a **Today** button that does `scrollToDate('today')` with a smoo
 ## Live Examples
 
 - CodeSandbox: https://codesandbox.io/p/github/ajaykr089/editora-codesandbox/main
-- Example: https://qjr47y-5173.csb.app/gantt
 - Storybook: https://storybook.editorakit.dev/?path=/story/ui-gantt--full-page-workspace
