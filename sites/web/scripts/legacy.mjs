@@ -64,10 +64,13 @@ const withCanonical = (html, page) => {
   const headEnd = cleaned.search(/<\/head>|<body\b/i);
   if (headEnd === -1)
     throw new Error(`legacy page ${page} has no place for its canonical tag`);
-  const tag = indexed.has(page)
-    ? `<link rel="canonical" href="${url}">`
-    : '<meta name="robots" content="noindex, follow">';
-  return `${cleaned.slice(0, headEnd)}  ${tag}\n${cleaned.slice(headEnd)}`;
+  const before = cleaned.slice(0, headEnd);
+  const after = cleaned.slice(headEnd);
+  if (indexed.has(page))
+    return `${before}  <link rel="canonical" href="${url}">\n${after}`;
+  // Some pages carry an "index, follow" tag from the old site: one page must not say both.
+  const head = before.replace(/[ \t]*<meta\b[^>]*\bname=["']?robots\b[^>]*>\n?/gi, "");
+  return `${head}  <meta name="robots" content="noindex, follow">\n${after}`;
 };
 for (const page of pages) {
   if (existsSync(join(out, page)))
