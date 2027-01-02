@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { guides } from "./guides";
 
 export type RouteDef = {
   path: string;
@@ -8,9 +9,22 @@ export type RouteDef = {
   /** The page module, as Vite's manifest names it, so the pre-render can preload its chunk. */
   source: string;
   load: () => Promise<{ default: React.ComponentType }>;
+  /** A guide: published as an Article, with its own dates in the sitemap. */
+  guide?: string;
 };
 
 const suffix = " | Editora";
+
+const guidePages: Record<string, RouteDef["load"]> = {
+  "paste-from-word": () => import("./pages/guides/PasteFromWord"),
+  "store-rich-text": () => import("./pages/guides/StoreRichText"),
+  "browser-differences": () => import("./pages/guides/BrowserDifferences"),
+  "accessible-content": () => import("./pages/guides/AccessibleContent"),
+  "editor-bundle-size": () => import("./pages/guides/EditorBundleSize"),
+  "accessible-theme-colours": () => import("./pages/guides/AccessibleThemeColours"),
+};
+const pageName = (slug: string) =>
+  slug.replace(/(^|-)(\w)/g, (_, _dash, letter: string) => letter.toUpperCase());
 
 // Titles and descriptions name what people search for (React UI components, rich text editor, WYSIWYG,
 // admin template, theme builder) in plain words. Titles stay under 60 characters and descriptions near
@@ -45,7 +59,7 @@ export const routes: RouteDef[] = [
     path: "/editor",
     title: `Rich Text Editor Playground for React${suffix}`,
     description:
-      "Try a free React rich text (WYSIWYG) editor in the browser: switch between 11, 29 and 57 plugins, see each preset's bundle size and copy the code.",
+      "Try a free React rich text (WYSIWYG) editor in the browser: switch between 11, 31 and 59 plugins, see each preset's bundle size and copy the code.",
     source: "src/pages/Editor.tsx",
     load: () => import("./pages/Editor"),
   },
@@ -80,6 +94,30 @@ export const routes: RouteDef[] = [
       "Build light and dark themes for Editora's React components and editor: colours, radius, density and fonts, with WCAG contrast checks. Copy CSS or React.",
     source: "src/pages/Themes.tsx",
     load: () => import("./pages/Themes"),
+  },
+  {
+    path: "/guides",
+    title: `Guides to Rich Text on the Web${suffix}`,
+    description:
+      "Tested guides to rich text on the web: pasting from Word, storing HTML, JSON or Markdown, browser differences, accessible content, size and colour.",
+    source: "src/pages/Guides.tsx",
+    load: () => import("./pages/Guides"),
+  },
+  ...guides.map((g) => ({
+    path: `/guides/${g.slug}`,
+    title: `${g.shortTitle}${suffix}`,
+    description: g.description,
+    source: `src/pages/guides/${pageName(g.slug)}.tsx`,
+    load: guidePages[g.slug],
+    guide: g.slug,
+  })),
+  {
+    path: "/about",
+    title: `About Editora: Who Makes It and How${suffix}`,
+    description:
+      "Who builds Editora, what you can use here for free, how the project is paid for, how we check what we publish, and how to contact us.",
+    source: "src/pages/About.tsx",
+    load: () => import("./pages/About"),
   },
   {
     path: "/support",

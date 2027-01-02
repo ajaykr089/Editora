@@ -58,6 +58,12 @@ export const mainNav: NavItem[] = [
   },
   { label: "Themes", href: "/themes/", hint: "Build a theme and copy the CSS" },
   {
+    label: "Guides",
+    href: "/guides/",
+    hint: "Pasting, storage, browsers, accessibility, size and colour",
+    keywords: "articles blog learn word paste contenteditable wcag contrast bundle",
+  },
+  {
     label: "Docs",
     href: docs("intro"),
     external: true,
@@ -73,7 +79,7 @@ export const mainNav: NavItem[] = [
 
 export type FooterColumn = { title: string; links: NavItem[] };
 
-// Seven links in every column, so the columns end on the same line.
+// Eight links in every column, so the columns end on the same line.
 export const footerColumns: FooterColumn[] = [
   {
     title: "Product",
@@ -84,6 +90,7 @@ export const footerColumns: FooterColumn[] = [
       { label: "Markdown editor", href: "/markdown/" },
       { label: "React Native", href: "/react-native/" },
       { label: "Themes", href: "/themes/" },
+      { label: "Guides", href: "/guides/" },
       { label: "Playground", href: STORYBOOK_URL, external: true },
     ],
   },
@@ -112,6 +119,11 @@ export const footerColumns: FooterColumn[] = [
         href: docs("react-native/overview"),
         external: true,
       },
+      {
+        label: "Security and autosave",
+        href: docs("guide/security-autosave"),
+        external: true,
+      },
       { label: "What's new", href: docs("whats-new"), external: true },
     ],
   },
@@ -126,6 +138,11 @@ export const footerColumns: FooterColumn[] = [
       {
         label: "TinyMCE vs Tiptap",
         href: docs("compare/tinymce-vs-tiptap"),
+        external: true,
+      },
+      {
+        label: "TinyMCE vs CKEditor",
+        href: docs("compare/tinymce-vs-ckeditor"),
         external: true,
       },
       {
@@ -166,6 +183,7 @@ export const footerColumns: FooterColumn[] = [
         external: true,
       },
       { label: "Issues", href: `${GITHUB_URL}/issues`, external: true },
+      { label: "About and contact", href: "/about/" },
       { label: "Support", href: "/support/" },
       { label: "Privacy", href: "/privacy/" },
       { label: "npm", href: NPM_URL, external: true },

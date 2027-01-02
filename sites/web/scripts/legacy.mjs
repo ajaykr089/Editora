@@ -47,8 +47,14 @@ const pages = readdirSync(legacy).filter(
   (f) => f.endsWith(".html") && f !== "index.html" && !retired.has(f),
 );
 const bare = (page) => `/${page.replace(/\.html$/, "")}`;
-// Every demo page names its own address as the canonical one, so search engines do not have to guess
+// A demo page that is indexed names its own address as the canonical one, so search engines do not have to guess
 // between it and copies of the address with a query string. A canonical in the source page is replaced.
+//
+// Most of them are an editor with a line or two of text, made to try one feature. They keep working for the links
+// that point to them, but a search result should lead to the playground or the docs instead, so they ask not to be
+// indexed. (robots.txt must go on allowing them, or crawlers would never see that.) The toast page stays: it
+// explains what it shows, and the package's README links to it.
+const indexed = new Set(["toast-demo.html"]);
 const withCanonical = (html, page) => {
   const url = `${SITE_URL}${bare(page)}`;
   const cleaned = html
@@ -58,7 +64,10 @@ const withCanonical = (html, page) => {
   const headEnd = cleaned.search(/<\/head>|<body\b/i);
   if (headEnd === -1)
     throw new Error(`legacy page ${page} has no place for its canonical tag`);
-  return `${cleaned.slice(0, headEnd)}  <link rel="canonical" href="${url}">\n${cleaned.slice(headEnd)}`;
+  const tag = indexed.has(page)
+    ? `<link rel="canonical" href="${url}">`
+    : '<meta name="robots" content="noindex, follow">';
+  return `${cleaned.slice(0, headEnd)}  ${tag}\n${cleaned.slice(headEnd)}`;
 };
 for (const page of pages) {
   if (existsSync(join(out, page)))

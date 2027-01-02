@@ -45,7 +45,7 @@ export function Header({ path, version, stars }: Props) {
         menuButton.current?.focus();
       }
     };
-    const wide = window.matchMedia("(min-width: 1021px)");
+    const wide = window.matchMedia("(min-width: 1101px)");
     const onWide = () => wide.matches && setMenuOpen(false);
     document.addEventListener("keydown", onKey);
     wide.addEventListener("change", onWide);

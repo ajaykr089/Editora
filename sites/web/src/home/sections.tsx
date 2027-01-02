@@ -1,3 +1,5 @@
+import { guides, guidePath } from "../guides";
+import "../guides/guides.css";
 import { docs, DOCS_URL, GITHUB_URL, STORYBOOK_URL } from "../data/site";
 import { CopyCommand } from "../shell/CopyCommand";
 import { ArrowRight, ArrowUpRight } from "../shell/icons";
@@ -370,6 +372,35 @@ export function Ecosystem() {
           ))}
         </ul>
       </div>
+    </section>
+  );
+}
+
+export function Learn() {
+  return (
+    <section className="home-section" aria-labelledby="learn-title">
+      <div className="section-head">
+        <div className="section-title">
+          <span className="eyebrow">Guides</span>
+          <h2 id="learn-title">What we learned building it</h2>
+        </div>
+        <div className="section-intro">
+          <p className="lede">
+            Tested answers to problems every editor on the web has, whichever
+            one you use. <a href="/guides/">All guides</a>
+          </p>
+        </div>
+      </div>
+      <ul className="guide-list">
+        {guides.slice(0, 3).map((g) => (
+          <li key={g.slug}>
+            <h3>
+              <a href={guidePath(g.slug)}>{g.title}</a>
+            </h3>
+            <p>{g.description}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

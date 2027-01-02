@@ -202,3 +202,28 @@
     height: 360px;
   }
 }
+.pg-notes {
+  display: grid;
+  gap: 14px;
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+.pg-notes h2 {
+  font-size: var(--t-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.pg-notes ul {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+}
+.pg-notes strong {
+  color: var(--ink);
+}
+.pg-notes a {
+  color: var(--link);
+  text-decoration: underline;
+}

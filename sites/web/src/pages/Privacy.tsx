@@ -11,7 +11,7 @@ export default function Privacy() {
         <h1>Privacy policy</h1>
         <p className="lede">
           What editorakit.dev and {docsHost} collect when you visit, and how to
-          say no. Last updated <time dateTime="2026-12-23">23 December 2026</time>.
+          say no. Last updated <time dateTime="2027-01-02">2 January 2027</time>.
         </p>
       </div>
 
@@ -90,9 +90,11 @@ export default function Privacy() {
       <section aria-labelledby="ads">
         <h2 id="ads">Advertising</h2>
         <p>
-          editorakit.dev uses Google AdSense, so its pages load Google&apos;s
-          ads script and may show ads. The Markdown editor page and {docsHost}{" "}
-          do not. Loading the script
+          Some pages of editorakit.dev, such as the home page and the guides,
+          use Google AdSense. They load Google&apos;s ads script and may show
+          ads. The Markdown editor, the editor playground, the theme builder,
+          the about, support and privacy pages and {docsHost} do not. Loading
+          the script
           sends Google your IP address, your browser type and the page you are
           on.
         </p>
@@ -101,7 +103,8 @@ export default function Privacy() {
           visits to this and other sites, to limit how often you see an ad and
           to measure ads. In the European Economic Area, the UK and
           Switzerland, a message from Google asks for your consent and lists
-          the vendors. &ldquo;Cookie settings&rdquo; opens it again.
+          the vendors. To open it again, use &ldquo;Cookie settings&rdquo; on a
+          page that has ads, such as the <a href="/">home page</a>.
         </p>
         <p>
           Anywhere, you can turn off personalised ads in{" "}

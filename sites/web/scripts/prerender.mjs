@@ -35,6 +35,7 @@ const {
   markdownFaqs,
   reactNativeFaqs,
   exampleApp,
+  guides,
   componentsData,
 } = await import(pathToFileURL(join(root, "dist/server/entry-server.js")).href);
 
@@ -217,12 +218,15 @@ function structuredDataFor(route, meta) {
     };
   }
   const name = route.title.replace(/ \| Editora$/, "");
+  const guide = guides.find((g) => g.slug === route.guide);
   const parent = routes.find((r) => r.path === dirname(route.path) && r.path !== "/");
   const page = {
     "@type":
-      route.path === "/components" || route.path === "/blocks"
+      ["/components", "/blocks", "/guides"].includes(route.path)
         ? "CollectionPage"
-        : "WebPage",
+        : route.path === "/about"
+          ? "AboutPage"
+          : "WebPage",
     "@id": `${url}#page`,
     url,
     name,
@@ -289,6 +293,24 @@ function structuredDataFor(route, meta) {
       faqPage(markdownFaqs),
     );
   }
+  if (guide)
+    graph.push({
+      "@type": "TechArticle",
+      "@id": `${url}#article`,
+      headline: guide.title,
+      description: guide.description,
+      datePublished: guide.published,
+      dateModified: guide.updated,
+      inLanguage: "en",
+      image: `${SITE_URL}/og-image.png`,
+      mainEntityOfPage: { "@id": `${url}#page` },
+      author: {
+        "@type": "Person",
+        name: "ajaykr089",
+        url: "https://github.com/ajaykr089",
+      },
+      publisher: { "@type": "Organization", name: "Editora", url: `${SITE_URL}/` },
+    });
   if (route.path === "/react-native") graph.push(faqPage(reactNativeFaqs));
   if (route.path === "/react-native/example-app")
     graph.push({
@@ -321,7 +343,7 @@ function head(route, isNotFound) {
       ? ""
       : '<meta name="robots" content="index, follow, max-image-preview:large">',
     '<meta property="og:site_name" content="Editora">',
-    '<meta property="og:type" content="website">',
+    `<meta property="og:type" content="${route.guide ? "article" : "website"}">`,
     `<meta property="og:title" content="${esc(route.title)}">`,
     `<meta property="og:description" content="${esc(route.description)}">`,
     `<meta property="og:url" content="${url}">`,
@@ -446,7 +468,8 @@ writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${routes
     .map(
       (r) =>
-        `  <url><loc>${abs(r.path)}</loc><lastmod>${today}</lastmod></url>`,
+        // A guide changes when its text does; the other pages are measured and built again each time.
+        `  <url><loc>${abs(r.path)}</loc><lastmod>${guides.find((g) => g.slug === r.guide)?.updated ?? today}</lastmod></url>`,
     )
     .join("\n")}\n</urlset>\n`,
 );

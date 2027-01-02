@@ -254,6 +254,55 @@ export default function EditorPage() {
         </p>
         <CopyCommand command="npx @editora/cli add editor" />
       </section>
+
+      <section className="pg-notes" aria-labelledby="pg-notes-title">
+        <h2 id="pg-notes-title">What to try here</h2>
+        <p>
+          The panel next to the editor shows the HTML that your app would save.
+          It changes with every key press, so you can see exactly what each
+          button does.
+        </p>
+        <ul>
+          <li>
+            <strong>Paste something real.</strong> Copy a page with a list and a
+            table from Word or Google Docs, and read the HTML that comes out.{" "}
+            <a href="/guides/paste-from-word/">What happens in a paste</a>{" "}
+            explains what to look for.
+          </li>
+          <li>
+            <strong>Join two blocks.</strong> Put the caret at the start of a
+            paragraph with bold text below a heading, and press Backspace. In a
+            plain editable element,{" "}
+            <a href="/guides/browser-differences/">
+              Firefox loses part of that line
+            </a>
+            .
+          </li>
+          <li>
+            <strong>Type Markdown.</strong> In Essentials, <code>##</code> and a
+            space starts a heading, and a dash and a space starts a list.
+          </li>
+          <li>
+            <strong>Use only the keyboard.</strong> Reach the toolbar, move
+            through its buttons and return to the text.
+          </li>
+        </ul>
+        <h2>Which preset fits</h2>
+        <p>
+          Start with Essentials for comments, notes and messages: people write
+          short texts there and rarely miss a table. Lite suits articles, help
+          pages and descriptions, where writers need tables, images and
+          alignment. Everything is for trying features out. Few apps need
+          both math and comments, so pick from the list and import the plugins
+          by name.
+        </p>
+        <p>
+          The step from one preset to the next costs download time for every
+          visitor. <a href="/guides/editor-bundle-size/">How big is a rich text
+          editor?</a> shows how to measure that in your own app and how to load
+          the editor only when someone wants to write.
+        </p>
+      </section>
     </div>
   );
 }

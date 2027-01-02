@@ -13,11 +13,12 @@
   var HOSTS = [DOMAIN, "docs." + DOMAIN];
   var COOKIE = "editora-analytics";
   var ADS_CLIENT = "ca-pub-7464497947977524";
-  // The docs carry no ads. Pages marked noindex (the 404 page) must not carry them either, and the Markdown
-  // editor does not, because people write their own documents there.
+  // Ads belong next to content that we wrote. The docs carry none, nor do pages marked noindex (the 404 page),
+  // the tools (people work there, and the Markdown editor holds their own documents) and the pages about the
+  // site itself. AdSense does not allow ads on pages without content of their own.
   var ADS =
     location.hostname === DOMAIN &&
-    !/^\/markdown(\/|$)/.test(location.pathname) &&
+    !/^\/(markdown|editor|themes|support|about|privacy)(\/|$)/.test(location.pathname) &&
     !document.querySelector('meta[name="robots"][content^="noindex"]');
   // Local runs and preview deployments are not counted.
   if (HOSTS.indexOf(location.hostname) === -1) return;
