@@ -2,8 +2,8 @@
 //   /llms.txt       a short map of the project (llmstxt.org format)
 //   /llms-full.txt  the same plus the FAQ, install steps, presets and every component
 //   /<page>.md      a Markdown version of each page, linked from the page's <head>
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -17,6 +17,8 @@ const {
   markdownFaqs,
   reactNativeFaqs,
   exampleApp,
+  guides,
+  fillGuide,
   componentsData,
   SITE_URL,
   DOCS_URL,
@@ -222,6 +224,29 @@ Themes are CSS variables (\`--ui-color-*\`, \`--ui-radius\`, fonts) that every E
 
 [Theming guide](${docs("guide/theming")})
 `,
+  "/guides": `# ${page("/guides").title}
+
+> ${page("/guides").description}
+
+${guides.map((g) => `- [${g.title}](${mdUrl(`/guides/${g.slug}`)}): ${g.description}`).join("\n")}
+`,
+  ...Object.fromEntries(
+    guides.map((g) => [
+      `/guides/${g.slug}`,
+      `# ${g.title}\n\n> ${g.description}\n\nUpdated ${g.updated}.\n\n${fillGuide(
+        readFileSync(join(root, `src/guides/${g.slug}.md`), "utf8"),
+        meta.presets,
+      ).replaceAll("](/", `](${SITE_URL}/`)}`,
+    ]),
+  ),
+  "/about": `# ${page("/about").title}
+
+> ${page("/about").description}
+
+- Built by one maintainer, [ajaykr089 on GitHub](https://github.com/ajaykr089). The source is at [GitHub](${GITHUB_URL}).
+- Free under the MIT license. Paid for by paid help, sponsors and ads on some pages of editorakit.dev.
+- The address to write to is on the [about page](${SITE_URL}/about/).
+`,
   "/support": `# ${page("/support").title}
 
 > ${page("/support").description}
@@ -236,15 +261,14 @@ Themes are CSS variables (\`--ui-color-*\`, \`--ui-radius\`, fonts) that every E
 
 - Google Analytics loads only after the visitor accepts. Declining, or sending the Global Privacy Control signal, keeps it off.
 - Cloudflare Web Analytics counts page views on every visit, without cookies.
-- editorakit.dev uses Google AdSense, with a consent message in the EEA, the UK and Switzerland. The docs carry no ads.
+- editorakit.dev uses Google AdSense, with a consent message in the EEA, the UK and Switzerland. The tools, the support, about and privacy pages and the docs carry no ads.
 - The full text is on the [privacy page](${SITE_URL}/privacy/).
 `,
 };
 for (const [path, md] of Object.entries(pages)) {
-  writeFileSync(
-    join(client, `${path === "/" ? "index" : path.slice(1)}.md`),
-    md,
-  );
+  const file = join(client, `${path === "/" ? "index" : path.slice(1)}.md`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, md);
 }
 
 // --- llms.txt ---------------------------------------------------------------------------------------
@@ -265,6 +289,11 @@ Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora
 - [React Native example app](${mdUrl("/react-native/example-app")}): Sitebook, an open-source Expo app made with 15 of the packages
 - [Theme builder](${mdUrl("/themes")}): how themes work
 - [Support](${mdUrl("/support")}): free help and paid work
+- [About](${mdUrl("/about")}): who makes Editora and how to reach them
+
+## Guides
+
+${guides.map((g) => `- [${g.title}](${mdUrl(`/guides/${g.slug}`)}): ${g.description}`).join("\n")}
 
 ## Docs
 

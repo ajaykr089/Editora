@@ -65,6 +65,14 @@ npm test              # the Markdown page's logic (Node 22.18 or later)
   fetch every other link too (set `GITHUB_TOKEN` to lift GitHub's rate limit). `npm run audit:docs-links` does
   the same for the whole docs build, checking its links to this site against `dist/client`.
 
+## Guides, About and ads
+
+- Each guide is a Markdown file in `src/guides`, listed in `src/guides/index.ts`, with a one-line page in
+  `src/pages/guides`. Write a guide only from results you have measured, and change `updated` when its text changes.
+- `public/consent.js` decides which pages may show ads: not the tools, nor the about, support and privacy pages.
+  Keep the privacy page's text the same as that rule.
+- The old demo pages are `noindex` except the toast demo (`scripts/legacy.mjs`).
+
 ## Editor playground and theme builder
 
 - `/editor` loads one of three presets, each its own chunk in `src/editor-page/presets`. The pre-render imports

@@ -340,7 +340,7 @@ body::before {
     display: none;
   }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .site-header .frame {
     gap: 14px;
   }
@@ -348,8 +348,8 @@ body::before {
     padding-inline: 7px;
   }
 }
-/* The eight links need this much room. Header.tsx closes the open menu at the same width. */
-@media (max-width: 1020px) {
+/* The nine links need this much room. Header.tsx closes the open menu at the same width. */
+@media (max-width: 1100px) {
   .nav-main,
   .gh-link .count {
     display: none;

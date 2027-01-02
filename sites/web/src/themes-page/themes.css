@@ -406,3 +406,29 @@
   height: 12px;
   border-radius: 50%;
 }
+.tb-notes {
+  display: grid;
+  gap: 14px;
+  max-width: 72ch;
+  margin-top: 48px;
+  color: var(--ink-2);
+}
+.tb-notes h2 {
+  font-size: var(--t-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.tb-notes ol {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 8px;
+}
+.tb-notes strong {
+  color: var(--ink);
+}
+.tb-notes a {
+  color: var(--link);
+  text-decoration: underline;
+}

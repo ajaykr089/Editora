@@ -547,6 +547,45 @@ export default function Themes() {
           </section>
         </div>
       </div>
+
+      <section className="tb-notes" aria-labelledby="tb-notes-title">
+        <h2 id="tb-notes-title">How to build a theme that stays readable</h2>
+        <ol>
+          <li>
+            <strong>Start from a preset</strong> that is close to what you want.
+            It sets greys, corners, shadows and fonts that go together.
+          </li>
+          <li>
+            <strong>Enter your brand colour</strong> and look at both previews.
+            A colour that is strong on white is often dull on a dark page, and
+            the other way round.
+          </li>
+          <li>
+            <strong>Read the contrast list.</strong> Text needs 4.5:1 against its
+            background. Focus rings and borders need 3:1. Where a pair fails,
+            Fix moves the colour just far enough to pass.
+          </li>
+          <li>
+            <strong>Copy the result.</strong> CSS works in any project, React
+            sets up a theme provider, and Tailwind connects the same colours to
+            utility classes. Settings is a file for your repository, so you can
+            open the same theme again.
+          </li>
+        </ol>
+        <h2>What the output is</h2>
+        <p>
+          A theme is a set of CSS variables. Editora&apos;s components and editor
+          read them, and your own styles can too. Nothing is sent anywhere
+          while you work: &ldquo;Copy a link&rdquo; puts the settings in the
+          address itself, so a colleague opens exactly your theme.
+        </p>
+        <p>
+          <a href="/guides/accessible-theme-colours/">
+            Making one brand colour readable in light and dark
+          </a>{" "}
+          works through six colours with their measured contrast.
+        </p>
+      </section>
     </div>
   );
 }

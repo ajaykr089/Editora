@@ -1,10 +1,13 @@
 /* Source code views (component examples, blocks) and the dialog that holds an example's code. */
-.code-view {
+.code-view,
+.code-view-colors {
   --tk-comment: #5f6573;
   --tk-string: #0a6634;
   --tk-keyword: #7a2aa3;
   --tk-tag: #9a3b07;
   --tk-literal: #0a58a8;
+}
+.code-view {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
@@ -14,7 +17,7 @@
   overflow: hidden;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .code-view {
+  :root:not([data-theme="light"]) :is(.code-view, .code-view-colors) {
     --tk-comment: #959baa;
     --tk-string: #82e0a9;
     --tk-keyword: #d6b0ff;
@@ -22,7 +25,7 @@
     --tk-literal: #86c8ff;
   }
 }
-:root[data-theme="dark"] .code-view {
+:root[data-theme="dark"] :is(.code-view, .code-view-colors) {
   --tk-comment: #959baa;
   --tk-string: #82e0a9;
   --tk-keyword: #d6b0ff;

@@ -1,4 +1,5 @@
 import components from "./components.generated.json";
+import { guides, guidePath } from "../guides";
 import { docs, GITHUB_URL, mainNav, STORYBOOK_URL } from "./site";
 
 export type SearchEntry = {
@@ -35,6 +36,19 @@ export const searchIndex: SearchEntry[] = [
     keywords: "expo android apk download demo sample starter field service sitebook",
   },
 
+  ...guides.map((g) => ({
+    label: g.title,
+    href: guidePath(g.slug),
+    group: "Pages" as const,
+    hint: "Guide",
+    keywords: g.shortTitle,
+  })),
+  {
+    label: "About and contact",
+    href: "/about/",
+    group: "Pages",
+    hint: "Who makes Editora, and how to reach us",
+  },
   {
     label: "Installation",
     href: docs("getting-started/installation"),
